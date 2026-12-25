@@ -1,0 +1,1 @@
+{"secs":3600,"seed":"3","sf":0.7,"w":"sqrt","r_all":0.33,"r_intra":0.428,"r_SC_FC_all":0.403,"r_SC_FC_intra":0.459,"meanSim":0.115,"meanEmp":0.312,"nT":5100}

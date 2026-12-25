@@ -1,0 +1,6 @@
+{
+  "name": "brain-simulator-browser-tests",
+  "private": true,
+  "description": "Headless-Chrome checks of the built page. Serve dist/ first (see README).",
+  "dependencies": { "puppeteer-core": "^26.3.0" }
+}
