@@ -1,5 +1,5 @@
 // Scripted conversation harness: node test/chat.js "msg1" "msg2" ...   (commands: @adv N, @sleep, @lesion NAME, @heal NAME, @stim NAME, @sense MOD, @set key val)
-const FILES = ['util', 'engine', 'systems', 'core', 'korean', 'lexicon', 'parse', 'memory', 'speech', 'mind', 'mind2', 'mind3', 'curriculum', 'brain'];
+const FILES = ['util', 'engine', 'systems', 'core', 'korean', 'vocab', 'lexicon', 'parse', 'memory', 'speech', 'mind', 'mind2', 'mind3', 'curriculum', 'brain'];
 FILES.forEach(f => require('../src/' + f + '.js'));
 const NS = globalThis.NS; const data = require('../out/braindata.json');
 const t0 = Date.now(); const b = new NS.Brain(data, { seed: +(process.env.SEED || 3), S0: 0.3 }); const R = NS.R;

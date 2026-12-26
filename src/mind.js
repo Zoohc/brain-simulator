@@ -13,7 +13,7 @@
   const SELF = '@self', USER = '@user';
   const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
   const PSYCH = { 좋다: '좋아하다', 싫다: '싫어하다', 무섭다: '무서워하다', 필요하다: '필요하다', 궁금하다: '궁금하다' };
-  const ATTRN = new Set(['색', '색깔', '맛', '냄새', '모양', '크기', '나이', '온도', '무게', '길이', '높이', '속도', '거리', '취미', '성별', '키', '값', '이름', '수도', '직업', '기분', '소리', '뜻', '의미', '생일', '고향', '종류', '성격', '촉감', '밝기', '힘', '평가', '성질']);
+  const ATTRN = new Set(['색', '색깔', '맛', '냄새', '모양', '크기', '나이', '온도', '무게', '길이', '높이', '속도', '거리', '취미', '성별', '키', '값', '이름', '수도', '직업', '기분', '소리', '뜻', '의미', '생일', '고향', '종류', '성격', '촉감', '밝기', '힘', '평가', '성질', '상태', '날씨', '깊이', '굵기', '두께', '가격', '난이도']);
   const SINGLE = new Set(['이름', '나이', '수도', '생일', '고향', '성별', '키', '직업']);
   const INTRO = new Set(['졸리다', '피곤하다', '무섭다', '불안하다', '행복하다', '기쁘다', '슬프다', '우울하다', '화나다', '아프다', '배고프다', '목마르다', '심심하다', '괜찮다', '외롭다', '궁금하다', '춥다', '덥다', '즐겁다', '신나다', '편하다', '힘들다', '지루하다', '놀라다', '배부르다', '부끄럽다', '불편하다']);
   const PRAISE_PRED = new Set(['똑똑하다', '착하다', '귀엽다', '멋있다', '멋지다', '대단하다', '훌륭하다', '예쁘다', '좋다', '친절하다', '소중하다', '재미있다', '재밌다', '신기하다', '놀랍다', '아름답다', '강하다', '사랑하다', '좋아하다', '칭찬하다', '믿다', '고맙다', '감사하다']);
@@ -149,6 +149,7 @@
       if (SINGLE.has(base) && r[0] !== '¬') { const old = this.recall({ s, r }, 2).filter(x => x.o !== o); for (const x of old) { this.mem.weaken(x.s, x.r, x.o, 0.2); tr.replaced = x.o; } }
       // a statement and its negation cannot both stand
       const opp = r[0] === '¬' ? base : '¬' + r; if (this.mem.facts.has(this.mem.key(s, opp, o))) { this.mem.weaken(s, opp, o, 0.15); tr.revised = true; }
+      if (r === '이다' && this.lexParent(s) === o) { tr.known = true; tr.lex = true; tr.op = 'known'; this.drive('temporalpole', 0.8); return tr; }   // already part of the word's meaning
       const known = this.mem.facts.get(this.mem.key(s, r, o));
       tr.known = !!(known && (known.c >= 0.75 || known.h >= 0.75));
       this.mem.store(s, r, o, { hip: h >= 0.3 ? h : 0, ctx: 0.18 * clamp(this.fn().atl + 0.2, 0, 1), emo: emo || 0 });
@@ -156,9 +157,32 @@
       this.drive('hippocampus', 1.2); this.drive('entorhinal', 0.8); this.drive('temporalpole', 0.5);
       return tr;
     }
+    // Category knowledge that comes with the word itself (참새 is a 새): part of the mental lexicon, held in the
+    // anterior and middle temporal lobe and not dependent on the hippocampus (semantic memory: Patterson et al. 2007).
+    // Words taught during a conversation do not have it; their facts go through the hippocampal store like any other.
+    lexParent(s) {
+      const c = L.concepts.get(s); if (!c || c.pos !== 'N' || c.learned || !c.parent || !L.concepts.has(c.parent)) return null;
+      const f = this.fn(); if (f.atl * (0.4 + 0.6 * f.lexicon) < 0.35) return null;
+      if (this.mem.facts.has(this.mem.key(s, '¬이다', c.parent))) return null;      // the user has corrected it
+      return c.parent;
+    }
+    lexFacts(cue, max) {
+      const out = []; if (cue.r != null && cue.r !== '이다') return out;
+      if (cue.s != null) { const p = this.lexParent(cue.s); if (p && (cue.o == null || cue.o === p)) out.push({ s: cue.s, r: '이다', o: p, conf: 0.95, via: 'lexicon' }); }
+      else if (cue.o != null && cue.r === '이다') {
+        const kids = L.kidsOf(cue.o); if (!kids.length) return out;
+        const f = this.fn(); if (f.atl * (0.4 + 0.6 * f.lexicon) < 0.35) return out;
+        const pick = kids.slice(); for (let i = pick.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); const t = pick[i]; pick[i] = pick[j]; pick[j] = t; }
+        for (const k of pick) { if (out.length >= max) break; if (!this.mem.facts.has(this.mem.key(k, '¬이다', cue.o))) out.push({ s: k, r: '이다', o: cue.o, conf: 0.95, via: 'lexicon' }); }
+      }
+      return out;
+    }
     recall(cue, max) {
       this.tuneMemory();
-      const res = this.mem.query(cue, { max: max || 3 }), f = this.fn();
+      max = max || 3;
+      const lex = this.lexFacts(cue, max), f = this.fn();
+      let res = this.mem.query(cue, { max });
+      if (lex.length) { res = lex.concat(res.filter(x => !lex.some(y => y.s === x.s && y.r === x.r && y.o === x.o))).slice(0, Math.max(max, lex.length)); this.drive('temporalpole', 0.9); this.drive('L_middletemporal', 0.6); }
       // working memory (dorsolateral prefrontal): the last few statements stay available for ~30 s without the hippocampus
       if (f.dlpfc > 0.4) for (const w of this.wm.items) { if (this.core.t - w.t > 30) continue; if ((cue.s == null || cue.s === w.s) && (cue.r == null || cue.r === w.r) && (cue.o == null || cue.o === w.o) && !res.some(x => x.s === w.s && x.r === w.r && x.o === w.o)) res.push({ s: w.s, r: w.r, o: w.o, conf: 0.9, via: 'working memory' }); }
       if (res.length) { this.drive('hippocampus', 0.9 * f.hippo); this.drive('temporalpole', 0.8); this.drive('posteriorcingulate', 0.5); this.drive('precuneus', 0.4); }

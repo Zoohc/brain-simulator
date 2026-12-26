@@ -3,7 +3,7 @@
 and dist/braindata.json (one array, one record per line, only the fields the page reads)."""
 import json, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = ['util', 'engine', 'systems', 'core', 'korean', 'lexicon', 'parse', 'memory', 'speech', 'mind', 'mind2', 'mind3', 'curriculum', 'brain', 'micro']
+SRC = ['util', 'engine', 'systems', 'core', 'korean', 'vocab', 'lexicon', 'parse', 'memory', 'speech', 'mind', 'mind2', 'mind3', 'curriculum', 'brain', 'micro']
 UI = ['regions', 'view3d', 'charts', 'app']
 os.makedirs(os.path.join(ROOT, 'dist'), exist_ok=True)
 shell = open(os.path.join(ROOT, 'ui', 'shell.html'), encoding='utf-8').read()

@@ -40,7 +40,12 @@
     if (c && (c.pos === 'A' || c.pos === 'V') && c.stem != null) return GUNA ? (c.pos === 'V' ? K.nEnd(c.stem, '는구나') : c.stem + '구나') : K.inf(c.stem, c.cls);
     return cop(noun(cid));
   }
-  const LOCV = new Set(['살다', '가다', '오다', '일하다', '자다', '놀다', '위치', '태어나다', '숨다', '앉다', '서다']);
+  // verbs whose place argument is their main complement: "학교에 다녀", "바다에 살아"
+  const LOCV = new Set(['살다', '가다', '오다', '일하다', '자다', '놀다', '위치', '태어나다', '숨다', '앉다', '서다', '다니다', '다녀오다', '들어가다', '들어오다', '나가다', '나오다', '올라가다', '올라오다', '내려가다', '내려오다',
+    '돌아가다', '돌아오다', '도착하다', '머물다', '지내다', '걸어가다', '뛰어가다', '달려가다', '날아가다', '날아오다', '기어가다', '눕다', '쉬다', '묵다', '모이다', '가라앉다', '떨어지다', '빠지다', '계시다', '살아가다',
+    '헤엄치다', '수영하다', '공부하다', '운동하다', '산책하다', '뛰어놀다', '여행하다', '캠핑하다', '낚시하다']);
+  // of those, the ones that name an activity take 에서 (바다에서 수영해), the rest 에 (학교에 다녀)
+  const ACTV = new Set(['일하다', '놀다', '태어나다', '쉬다', '묵다', '헤엄치다', '수영하다', '공부하다', '운동하다', '산책하다', '뛰어놀다', '여행하다', '캠핑하다', '낚시하다']);
   // verbalise a stored fact (s, r, o)
   function fact(s, r, o, opt) {
     opt = opt || {}; let neg = false; if (r[0] === '¬') { neg = true; r = r.slice(1); }
@@ -50,22 +55,33 @@
   function fact0(s, r, o, opt, neg, rc) {
     const no = PAST ? '아니었어' : GUNA ? '아니구나' : '아니야', has = PAST ? '있었어' : GUNA ? '있구나' : '있어', hasnt = PAST ? '없었어' : GUNA ? '없구나' : '없어';
     if (r === '이다') return neg ? top(s) + ' ' + K.withJosa(noun(o), '이/가') + ' ' + no : top(s) + ' ' + cop(noun(o));
+    if ((r === '뜻' || r === '의미') && L.get(s) && L.get(s).stem != null) return '"' + s + '"' + (K.hasBatchim(s) ? '은' : '는') + ' "' + o + '"' + (K.hasBatchim(o) ? '과' : '와') + ' 비슷한 ' + (neg ? '말이 ' + no : cop('말'));   // a word explained by another word
+    if (opt.can && (r === '행동' || (rc && rc.pos === 'V' && rc.stem != null))) {      // ability: 날 수 있어 / 없어
+      const vc = r === '행동' ? L.get(o) : rc;
+      if (vc && vc.stem != null) return top(s) + ' ' + (r === '행동' ? '' : obj(o) + ' ') + K.jongEnd(vc.stem, vc.cls, 'ㄹ', '') + ' 수 ' + (neg ? hasnt : has);
+    }
     if (r === '행동') return top(s) + ' ' + pred(o, { neg });
     if (r === '위치') return top(s) + ' ' + noun(o) + '에 ' + (neg ? hasnt : has);
     if (r === '있다') return top(s) + ' ' + K.withJosa(noun(o), '이/가') + ' ' + (neg ? hasnt : has);
     if (rc && (rc.pos === 'V' || rc.pos === 'A') && rc.stem != null) {
-      if (LOCV.has(r)) return top(s) + ' ' + noun(o) + '에 ' + pred(r, { neg });
+      if (LOCV.has(r)) return top(s) + ' ' + noun(o) + (ACTV.has(r) ? '에서 ' : '에 ') + pred(r, { neg });
       return top(s) + ' ' + obj(o) + ' ' + pred(r, { neg });
     }
     // attribute relations (색, 맛, 온도, 성질 …) and possessive relations (이름, 나이, 수도 …)
     const oc = L.get(o), isQuality = oc && (oc.pos === 'A' || oc.pos === 'V' || oc.adjStem || oc.cat === 'color');
-    if (isQuality && !opt.possessive) { if (neg) return top(s) + ' 안 ' + valuePred(o); return top(s) + ' ' + valuePred(o); }
+    // the aspect is named unless the predicate already implies it: 사과는 빨개 / 코끼리는 코가 길어 / 사과는 맛이 좋아
+    const own = isQuality && (r === '성질' || (oc.attr === r && r !== '냄새') || (r === '색' && (oc.cat === 'color' || !!oc.adjStem)));
+    if (isQuality && !(opt.possessive && own)) {
+      if (neg && !oc.adjStem && !((oc.pos === 'A' || oc.pos === 'V') && oc.stem != null)) return top(s) + ' ' + K.withJosa(noun(o), '이/가') + ' ' + no;   // 하늘은 초록색이 아니야
+      return top(s) + ' ' + (own ? '' : K.withJosa(noun(r), '이/가') + ' ') + (neg ? '안 ' : '') + valuePred(o);
+    }
     if (r === '성질' || r === '평가' || r === '기분') return top(s) + ' ' + (neg ? '안 ' : '') + valuePred(o);
     return gen(s) + ' ' + K.withJosa(r, '은/는') + ' ' + (neg ? K.withJosa(noun(o), '이/가') + ' ' + no : cop(noun(o)));
   }
   // short answer for a queried slot
-  function answer(s, r, o, slot) {
+  function answer(s, r, o, slot, opt) {
     if (slot === 'o') { const rr = r[0] === '¬' ? r.slice(1) : r; const rc = L.get(rr); const oc = L.get(o);
+      if (opt && opt.can && rr === '행동' && oc && oc.pos === 'V' && oc.stem != null) return K.jongEnd(oc.stem, oc.cls, 'ㄹ', '') + ' 수 있어';
       if (oc && (oc.pos === 'A' || oc.pos === 'V' || oc.adjStem) && !(rc && (rc.pos === 'V') && rr !== '행동')) return valuePred(o);
       return cop(noun(o)); }
     return cop(noun(s));

@@ -226,6 +226,19 @@ th{font-weight:600;border-bottom:1px solid var(--line)}
 #facts .f{font:16px/1.4 var(--serif)}
 .hc{display:grid;grid-template-columns:2.6em 1fr;gap:3px 6px;font-size:11px;color:var(--ink2);align-items:center}
 .hc i{display:block;height:6px;border-radius:0 3px 3px 0;background:var(--stain)}
+#word-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 4px}
+#word-stats div{border-top:2px solid var(--ink);padding-top:6px}
+#word-stats b{display:block;font:600 24px/1.1 var(--serif);font-variant-numeric:tabular-nums}
+#word-stats span{font-size:12.5px;color:var(--ink2)}
+#words{list-style:none;margin:8px 0;padding:0}
+#words li{padding:7px 0;border-bottom:1px solid var(--line)}
+#words li b{font:600 16px var(--serif);margin-right:8px}
+#words li small{color:var(--ink2);font-size:12.5px}
+#save-state{margin:4px 0 2px}
+#save-state.bad{color:var(--bad)}
+#carry{margin:6px 0}
+#carry summary{cursor:pointer;color:var(--ink2);font-size:13.5px;padding:6px 0;min-height:32px}
+#carry textarea{display:block;width:100%;min-height:92px;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:8px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
 #asm{display:block;width:100%;height:120px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
 #stream{list-style:none;margin:8px 0;padding:0;font:15px/1.5 var(--serif)}
 #stream li{padding:4px 0}
@@ -239,9 +252,27 @@ th{font-weight:600;border-bottom:1px solid var(--line)}
   <h2>지금 켜진 뉴런 집합</h2>
   <p class="quiet" id="asm-cap">낱말 하나는 512개 가운데 14개 뉴런의 조합으로 저장됩니다.</p>
   <canvas id="asm" role="img" aria-label="활성 뉴런 집합"></canvas>
+  <h2>낱말</h2>
+  <div id="word-stats"></div>
+  <p class="quiet" id="word-note"></p>
+  <ul id="words"></ul>
   <h2>머릿속 흐름</h2>
   <p class="quiet">말로 내뱉지 않은 생각, 잠든 사이의 재생과 꿈입니다.</p>
   <ul id="stream"></ul>
+  <h2>저장</h2>
+  <p id="save-state" class="quiet" role="status"></p>
+  <div class="row">
+    <button class="btn" id="a-save">지금 저장</button>
+    <button class="btn" id="a-export">파일로 내보내기</button>
+    <button class="btn" id="a-import">파일에서 가져오기</button>
+    <input type="file" id="f-import" accept="application/json,.json" hidden>
+  </div>
+  <details id="carry">
+    <summary>파일 없이 옮기기 (복사해서 붙여넣기)</summary>
+    <label class="quiet" for="carry-text">「내용 보기」를 누르면 배운 것이 글자로 나옵니다. 다른 기기에서는 그 글자를 여기에 붙여넣고 「붙여넣은 내용 가져오기」를 누르세요.</label>
+    <textarea id="carry-text" spellcheck="false" autocomplete="off"></textarea>
+    <div class="row"><button class="btn" id="a-show">내용 보기</button><button class="btn" id="a-copy">복사</button><button class="btn" id="a-paste">붙여넣은 내용 가져오기</button></div>
+  </details>
   <div class="row"><button class="btn" id="a-forget">배운 것 모두 지우기</button></div>
 </section>
 
@@ -260,10 +291,20 @@ th{font-weight:600;border-bottom:1px solid var(--line)}
     <li>조절계: 도파민, 세로토닌, 노르아드레날린, 아세틸콜린 핵과 수면 스위치. 약물은 PET로 잰 수용체 지도에 비례해 영역별로 다르게 듣습니다.</li>
     <li>기억: 낱말마다 드문드문 켜지는 뉴런 집합, 해마 색인층, 헵 학습 시냅스, 수면 중 재생.</li>
     <li>언어: 한국어 형태소 분석과 격틀 해석, 문장 생성까지 모두 규칙과 뉴런 집합으로 합니다.</li>
+    <li>낱말: <span id="ev-words">명사, 동사, 형용사 약 3천 개</span>. 낱말마다 품사와 활용 부류(규칙, ㅂ·ㄷ·ㅅ·ㅎ·르 불규칙)가 붙어 있고, 조사는 앞말의 받침에 맞춰 고릅니다. 「먹어, 먹었어, 먹는」 같은 활용형은 외워 둔 것이 아니라 활용 규칙으로 만듭니다. 「청소하다」처럼 명사에 「하다」가 붙는 동사도 규칙으로 만듭니다.</li>
   </ul>
 
   <h2>언어 모델을 쓰지 않습니다</h2>
-  <p>이 페이지는 뇌 데이터 파일 하나를 읽은 뒤로는 어떤 서버에도 접속하지 않습니다. 대답은 이 기기 안에서 낱말 뉴런 집합이 해마와 피질 시냅스를 거쳐 다른 집합을 불러내는 방식으로 만들어집니다. 그래서 아는 낱말이 850개쯤이고, 가르쳐 주지 않은 것은 모른다고 합니다. 대답 아래의 「어떻게 답했나」를 펼치면 거친 경로가 보입니다.</p>
+  <p>이 페이지는 뇌 데이터 파일 하나를 읽은 뒤로는 어떤 서버에도 접속하지 않습니다. 대답은 이 기기 안에서 낱말 뉴런 집합이 해마와 피질 시냅스를 거쳐 다른 집합을 불러내는 방식으로 만들어집니다. 그래서 아는 낱말이 3천 개쯤이고, 가르쳐 주지 않은 것은 모른다고 합니다. 대답 아래의 「어떻게 답했나」를 펼치면 거친 경로가 보입니다.</p>
+
+  <h2>새 낱말을 배우는 방법</h2>
+  <ul>
+    <li>모르는 명사를 들으면 무엇인지 되묻고, 「두리안은 과일이야」처럼 알려 주면 갈래와 함께 기억합니다.</li>
+    <li>모르는 동사나 형용사를 들으면 활용 규칙을 거꾸로 적용해 기본형을 찾습니다. 「깡충거려」에서 「깡충거리다」를, 「뒹굴었어」에서 「뒹굴다」를 찾아 새 낱말로 올리고, 그 뒤로는 「깡충거렸어, 깡충거리는」 같은 다른 활용형도 알아듣고 직접 만들어 씁니다.</li>
+    <li>「깡충거리다는 뛰다와 비슷한 말이야」처럼 아는 낱말에 기대어 뜻을 알려 줄 수 있습니다.</li>
+    <li>배운 낱말과 사실은 이 기기에 자동으로 저장되고, 기억 탭에서 파일로 내보내 다른 기기로 옮길 수 있습니다.</li>
+  </ul>
+  <p class="quiet">기본형을 틀리게 짐작할 수도 있습니다. 「키워」가 「키우다」인지 「킵다」인지는 모양만으로는 알 수 없어서, 목적어가 있으면 동사로, 없으면 형용사로 봅니다.</p>
 
   <h2>실제 뇌와 맞춰 본 결과</h2>
   <ul>
@@ -893,6 +934,7 @@ th{font-weight:600;border-bottom:1px solid var(--line)}
   // ---- conjugation -----------------------------------------------------------
   // classes: '' regular, 'b' ㅂ-irregular, 'bo' (돕/곱), 'd' ㄷ-irregular, 's' ㅅ-irregular, 'h' ㅎ-irregular, 'reu' 르-irregular
   // (하다, ㄹ-final and 으-final stems are detected automatically)
+  const NOCONTRACT = new Set(['피', '기', '비', '띠']);          // one-syllable ㅣ stems normally written uncontracted
   function inf(stem, cls) {                                   // the 아/어 form
     const l = last(stem), h = head(stem);
     if (!isSyl(l)) return stem + '어';
@@ -909,7 +951,7 @@ th{font-weight:600;border-bottom:1px solid var(--line)}
       if (j === J('ㅏ') || j === J('ㅓ') || j === J('ㅐ') || j === J('ㅔ') || j === J('ㅕ')) return stem;
       if (j === J('ㅗ')) return h + com(c, J('ㅘ'), 0);
       if (j === J('ㅜ')) return h + com(c, J('ㅝ'), 0);
-      if (j === J('ㅣ')) return h + com(c, J('ㅕ'), 0);
+      if (j === J('ㅣ')) return NOCONTRACT.has(stem) ? stem + '어' : h + com(c, J('ㅕ'), 0);   // 마셔, 져 — but 피어, 비어
       if (j === J('ㅚ')) return h + com(c, J('ㅙ'), 0);
       return stem + '어';
     }
@@ -956,21 +998,31 @@ th{font-weight:600;border-bottom:1px solid var(--line)}
     const out = [], add = (s, f) => out.push([s, f || {}]);
     const I = inf(stem, cls), P = past(stem, cls), isV = pos === 'V', vLike = isV || /(있|없)$/.test(stem);
     add(stem + '다', { dict: 1 });
-    add(I); add(I + '서', { c: 'cause' }); add(I + '도', { c: 'even' }); add(I + '야', { c: 'must' }); add(I + '라', { m: 'i' });
-    add(P + '어', { t: 'p' }); add(P + '다', { t: 'p' }); add(P + '지', { t: 'p', tag: 1 }); add(P + '네', { t: 'p' }); add(P + '니', { t: 'p', m: 'q' }); add(P + '냐', { t: 'p', m: 'q' });
-    add(P + '는데', { t: 'p', c: 'but' }); add(P + '습니다', { t: 'p' }); add(P + '습니까', { t: 'p', m: 'q' }); add(P + '구나', { t: 'p' }); add(P + '잖아', { t: 'p' }); add(P + '던', { t: 'p', a: 1 }); add(P + '을까', { t: 'p', m: 'q' }); add(P + '나', { t: 'p', m: 'q' }); add(P + '고', { t: 'p', c: 'and' }); add(P + '지만', { t: 'p', c: 'but' }); add(P + '거든', { t: 'p' }); add(P + '음', { t: 'p', n: 1 });
+    const addIP = (I, P) => {
+      add(I); add(I + '서', { c: 'cause' }); add(I + '도', { c: 'even' }); add(I + '야', { c: 'must' }); add(I + '라', { m: 'i' });
+      add(P + '어', { t: 'p' }); add(P + '다', { t: 'p' }); add(P + '지', { t: 'p', tag: 1 }); add(P + '네', { t: 'p' }); add(P + '니', { t: 'p', m: 'q' }); add(P + '냐', { t: 'p', m: 'q' });
+      add(P + '는데', { t: 'p', c: 'but' }); add(P + '습니다', { t: 'p' }); add(P + '습니까', { t: 'p', m: 'q' }); add(P + '구나', { t: 'p' }); add(P + '잖아', { t: 'p' }); add(P + '던', { t: 'p', a: 1 }); add(P + '을까', { t: 'p', m: 'q' }); add(P + '나', { t: 'p', m: 'q' }); add(P + '고', { t: 'p', c: 'and' }); add(P + '지만', { t: 'p', c: 'but' }); add(P + '거든', { t: 'p' }); add(P + '음', { t: 'p', n: 1 });
+    };
+    addIP(I, P);
     add(stem + '겠어', { t: 'f' }); add(stem + '겠다', { t: 'f' }); add(stem + '겠네', { t: 'f' }); add(stem + '겠지', { t: 'f', tag: 1 }); add(stem + '겠습니다', { t: 'f' }); add(stem + '겠니', { t: 'f', m: 'q' });
     add(stem + '고', { c: 'and' }); add(stem + '지', { tag: 1 }); add(stem + '지만', { c: 'but' }); add(stem + '게', { c: 'adv' }); add(stem + '기', { n: 1 }); add(stem + '거든'); add(stem + '잖아'); add(stem + '더라'); add(stem + '죠', { tag: 1 }); add(stem + '던', { a: 1 });
-    add(nEnd(stem, '네')); add(nEnd(stem, '니'), { m: 'q' }); add(stem + '냐', { m: 'q' }); add(nEnd(stem, '나'), { m: 'q' });
+    add(nEnd(stem, '네')); add(nEnd(stem, '니'), { m: 'q' }); add(stem + '냐', { m: 'q' }); add(nEnd(stem, '나'), { m: 'q', rare: 1 });
     add(jongEnd(stem, cls, 'ㅂ', '니다')); add(jongEnd(stem, cls, 'ㅂ', '니까'), { m: 'q' });
-    add(jongEnd(stem, cls, 'ㄹ', ''), { a: 1, t: 'f' }); add(jongEnd(stem, cls, 'ㄹ', '까'), { m: 'q', t: 'f' }); add(jongEnd(stem, cls, 'ㄹ', '거야'), { t: 'f' }); add(jongEnd(stem, cls, 'ㄹ', '게'), { t: 'f' }); add(jongEnd(stem, cls, 'ㄹ', '래'), { t: 'f' }); add(jongEnd(stem, cls, 'ㄹ', '지'), { m: 'q', t: 'f' });
+    add(jongEnd(stem, cls, 'ㄹ', ''), { a: 1, t: 'f' }); add(jongEnd(stem, cls, 'ㄹ', '까'), { m: 'q', t: 'f' }); add(jongEnd(stem, cls, 'ㄹ', '거야'), { t: 'f' }); add(jongEnd(stem, cls, 'ㄹ', '지'), { m: 'q', t: 'f' });
+    if (vLike) { add(jongEnd(stem, cls, 'ㄹ', '게'), { t: 'f' }); add(jongEnd(stem, cls, 'ㄹ', '래'), { t: 'f' }); }   // promise / intention: verbs only
     add(jongEnd(stem, cls, 'ㄴ', ''), isV ? { a: 1, t: 'p' } : { a: 1 });
-    add(eu(stem, cls, '면'), { c: 'if' }); add(eu(stem, cls, '니까'), { c: 'cause' }); add(eu(stem, cls, '세요'), { m: 'i' }); add(eu(stem, cls, '려고'), { c: 'intend' }); add(eu(stem, cls, '러'), { c: 'intend' });
+    add(eu(stem, cls, '면'), { c: 'if' }); add(eu(stem, cls, '니까'), { c: 'cause' }); add(eu(stem, cls, '세요'), { m: 'i' }); if (vLike) { add(eu(stem, cls, '려고'), { c: 'intend' }); add(eu(stem, cls, '러'), { c: 'intend' }); }   // purpose: verbs only
     if (vLike) {
       add(nEnd(stem, '는'), { a: 1 }); add(nEnd(stem, '는데'), { c: 'but' }); add(nEnd(stem, '는지'), { m: 'q' }); add(nEnd(stem, '는구나'));
     } else {
       add(jongEnd(stem, cls, 'ㄴ', '데'), { c: 'but' }); add(jongEnd(stem, cls, 'ㄴ', '가'), { m: 'q' }); add(jongEnd(stem, cls, 'ㄴ', '지'), { m: 'q' }); add(stem + '구나');
     }
+    // stems in bare ㅣ are understood in both spellings: 피어 / 피었어 and 펴 / 폈어, 마셔 and 마시어
+    { const l0 = last(stem), d0 = isSyl(l0) ? dec(l0) : null;
+      if (d0 && d0[2] === 0 && JUNG[d0[1]] === 'ㅣ' && !cls) {
+        if (I !== stem + '어') { add(stem + '어'); add(stem + '어서', { c: 'cause' }); add(stem + '었어', { t: 'p' }); add(stem + '었다', { t: 'p' }); }
+        else addIP(head(stem) + com(d0[0], J('ㅕ'), 0), head(stem) + com(d0[0], J('ㅕ'), T('ㅆ')));
+      } }
     if (isV) {
       add(stem + '자', { m: 's' });
       const l = last(stem), d = isSyl(l) ? dec(l) : [0, 0, 1];
@@ -992,6 +1044,226 @@ th{font-weight:600;border-bottom:1px solid var(--line)}
     return prev[n];
   }
   NS.K = { isSyl, dec, com, hasBatchim, josa, withJosa, inf, past, forms, plain, adnom, eu, jongEnd, nEnd, jamo, editDistance, CHO, JUNG, JONG, setJong, last, head };
+})(typeof globalThis !== 'undefined' ? (globalThis.NS = globalThis.NS || {}) : (window.NS = window.NS || {}));
+</script>
+<script>
+// ---- src/vocab.js ----
+// ============================================================================
+// vocab.js — the wider vocabulary: about 2,100 more words on top of lexicon.js.
+// It uses the same notation as lexicon.js, so every word goes through the same
+// grammar machinery (particles for nouns, rule-based conjugation for predicates):
+//   nouns       "category: word[=feature overrides] word …"
+//               the category gives the parent concept (참새 -> 새 -> 동물) and default attributes
+//   predicates  "V|A features [@attribute] | lemma[/class][=value] lemma …"
+//               class = irregular conjugation type: b (ㅂ→우), bo (ㅂ→오), d (ㄷ→ㄹ), s (ㅅ drop),
+//               h (ㅎ drop), reu (르→ㄹㄹ); 하다, ㄹ-final and 으-final stems are handled by rule
+//   adverbs     "tag: word word …"
+// A word that lexicon.js already defines is skipped, so the original entries always win.
+// A verb "X하다" whose X is a known noun is not listed here: lexicon.js derives it by rule.
+// Load this file before lexicon.js.
+// ============================================================================
+(function (NS) {
+  'use strict';
+  const CATS = {
+    bird: ['새', 'ani.9 vis.6 mot.5 aud.3'], fish: ['물고기', 'ani.8 vis.5 nat.3 gus.2'], insect: ['곤충', 'ani.8 vis.5 neg.2'], seafood: ['해산물', 'gus.8 ani.3 nat.2'],
+    plant: ['식물', 'nat.8 vis.6 col.4'], flower: ['꽃', 'nat.7 vis.7 col.7 pos.4'], tree: ['나무', 'nat.8 vis.6 spa.2'], grain: ['곡식', 'gus.6 nat.4'], spice: ['양념', 'gus.9'],
+    disease: ['병', 'neg.6 som.6 pain.4'], care: ['', 'som.6 soc.3 cog.3'], instrument: ['악기', 'aud.9 mot.5 obj.5 pos.3'], sport: ['운동', 'mot.9 pos.4 soc.3'], building: ['건물', 'spa.8 obj.5 vis.5'],
+    shape: ['모양', 'vis.8 spa.4'], material: ['재료', 'obj.6 som.5 vis.3'], metal: ['금속', 'obj.6 som.5 vis.4'], subject: ['과목', 'cog.8 lng.4'], event: ['행사', 'soc.7 pos.5 mem.4'], holiday: ['명절', 'soc.7 pos.6 mem.5'],
+    unit: ['단위', 'num.8 cog.4'], direction: ['방향', 'spa.9'], position: ['위치', 'spa.9'], stationery: ['학용품', 'obj.8 lng.4 mot.3'], appliance: ['가전제품', 'obj.8 cog.3 aud.2'], weapon: ['무기', 'obj.7 neg.6 aro.6'],
+    society: ['', 'soc.7 cog.6'], econ: ['', 'num.6 cog.6 soc.4'], tech: ['', 'cog.7 obj.4 vis.3'], music: ['', 'aud.8 pos.4'], story: ['', 'lng.6 mem.4 pos.3'], school: ['', 'cog.6 lng.4 soc.3'], daily: ['', 'mot.5 som.4'],
+    being: ['', 'soc.5 cog.4 aro.4'], weekday: ['요일', 'cog.5 mem.4'], creature: ['', 'ani.8 vis.5 mot.3'], sense: ['감각', 'som.6 cog.3'], continent: ['대륙', 'spa.9 nat.4'], sea: ['바다', 'nat.9 spa.6 vis.5'], mountain: ['산', 'nat.9 spa.6 vis.5'], planet: ['행성', 'nat.7 spa.7 cog.4'], language: ['언어', 'lng.9 soc.3'],
+  };
+  const NOUNS = `
+animal: 곤충=ani.7 염소 사슴 기린 하마 얼룩말 낙타 캥거루 코알라 다람쥐=pos.3 고슴도치 박쥐=neg.2 물개 돌고래=pos.4 고릴라 표범=neg.4,aro.5 치타 병아리=pos.4 햄스터=pos.3 북극곰 악어=neg.6,aro.6 도마뱀 달팽이 해파리 판다=pos.4
+creature: 새끼=pos.3 짐승 반려동물=pos.6
+food: 해산물=gus.7 곡식=gus.5 양념=gus.8
+object: 악기=aud.7 무기=neg.5,aro.5 학용품 재료 물체
+machine: 가전제품
+nature: 행성=spa.6 대륙=spa.8 환경
+place: 건물=obj.5
+material: 금속
+abstract: 행사=soc.6,pos.4 명절=soc.6,pos.5 과목=cog.7 방향=spa.8 위치=spa.8 단위=num.6 감각=som.6
+bird: 참새 비둘기 까치 까마귀 독수리=aro.4 부엉이 갈매기 제비 백조=pos.3 앵무새=aud.5 타조 거위
+fish: 금붕어 붕어 잉어 고등어=gus.5 참치=gus.6 연어=gus.6
+insect: 모기=neg.5 잠자리 메뚜기 귀뚜라미=aud.4 매미=aud.6 무당벌레 반딧불이=pos.3 나방 애벌레 바퀴벌레=neg.7 꿀벌
+seafood: 새우 오징어 문어 꽃게 조개 낙지
+plant: 잔디 잡초 선인장 나뭇잎 낙엽 새싹=pos.3 씨앗 열매 뿌리 줄기 가시=pain.3 나뭇가지 잎
+flower: 장미=pos.5 튤립 해바라기 민들레 진달래 개나리 벚꽃=pos.5 무궁화 국화
+tree: 소나무 단풍나무 은행나무 대나무 밤나무 사과나무
+fruit: 자두 체리 키위 망고 파인애플 멜론 참외 블루베리 코코넛 아보카도 호두 땅콩
+veg: 고구마 호박 고추=som.4 상추 시금치 양배추 브로콜리 피망 옥수수 콩 콩나물 부추 깻잎 생강 대파
+grain: 쌀 보리 밀 밀가루 현미 벼
+food: 김밥 비빔밥 불고기 갈비 된장찌개 김치찌개 두부 된장 고추장 간장 카레 짜장면 만두 냉면 스파게티 샌드위치 샐러드 돈가스 튀김 떡국 소시지 햄 치즈 버터 요구르트 잼 도시락 찌개 나물 김 미역 도넛=pos.4 쿠키=pos.4 껌 빙수=pos.4,som.3 국물 디저트=pos.5 소고기 돼지고기 닭고기 
+spice: 소스 케첩 마요네즈 고춧가루=som.4 식용유
+drink: 차 녹차 홍차 콜라=pos.3 사이다=pos.3 생수 소주 와인 두유 코코아=pos.4
+body: 이마 눈썹 뺨 턱 입술=mou.6 치아 가슴 허리 엉덩이 손목 손바닥=som.7 손톱 엄지 주먹=mot.6 발바닥 발가락 허벅지 근육=mot.7 혈관 흉터 수염 땀 침 콧물 호흡 체온 몸무게 표정=fac.8,soc.5 미소=fac.6,pos.6 눈빛=fac.5,soc.4 시선=vis.6 자세 몸짓=mot.6,soc.4 걸음=mot.7 폐
+sense: 후각=gus.6 미각=gus.8 청각=aud.9 시각=vis.9 촉각=som.9
+disease: 감기 독감 기침 재채기 두통 알레르기 암=aro.6 충치 화상 멍 전염병=aro.6 치매=mem.5 우울증 장애 증상
+care: 바이러스=neg.5 세균=neg.4 백신 주사=pain.4,neg.3 수술=neg.4,aro.5 치료=pos.3 검사 진단 입원=neg.3 퇴원=pos.4 응급실=aro.6 반창고 비타민 다이어트
+person: 소년 소녀 청년 노인 어린이=pos.3 청소년 아저씨 아줌마 꼬마=pos.3 남성 여성 국민 시민 외국인 한국인 동료 선배 후배 애인=pos.6 남자친구=pos.5 여자친구=pos.5 단짝=pos.5 영웅=pos.6 겁쟁이=neg.3 장난꾸러기 거짓말쟁이=neg.5 부자 도둑=neg.6 범인=neg.6 주인공 악당=neg.6 쌍둥이 승객 관객 팬=pos.4 대표 전문가 자신=slf.8 상대 여러분
+being: 괴물=neg.6,aro.6 귀신=neg.7,aro.7 요정=pos.4 마녀=neg.4 마법사 천사=pos.6 악마=neg.7 왕자 공주=pos.3 해적 외계인=aro.5 도깨비 용=aro.5 산타=pos.6
+family: 형제 자매 삼촌 이모 고모 조카 사촌 손자 손녀 친척 외할머니 신랑=pos.5 신부=pos.5 부부 자녀 자식 조상=mem.4 막내 첫째 둘째
+job: 교사 교수 변호사 판사 기자 감독 모델 디자이너 엔지니어 프로그래머 운전사 조종사 승무원 우주비행사=aro.4 소방관 경찰관 탐정 장군 대통령 공무원 회사원 사장 점원 어부 미용사 약사 수의사 심리학자 철학자 발명가 음악가 작곡가 소설가 시인 운동선수 코치 심판 유튜버 배달원 주부 학자 박사 연구원 직원 정치인 스님 마술사 선수 챔피언=pos.5
+nature: 언덕 계곡 절벽=neg.2,aro.4 바위 들판 초원 늪 해변=pos.3 폭포=aud.4 강물 연못 댐 빙하 지진=neg.6,aro.8 홍수=neg.5,aro.6 가뭄=neg.4 산불=neg.6,aro.7 용암=som.6,aro.5 온천=som.6,pos.3 정글 북극=som.5 노을=col.6,pos.4 일출=pos.4 은하수=pos.3 위성 별똥별=pos.4 별자리 블랙홀=aro.4 산소 이산화탄소 먼지 연기 이슬 물방울 눈사람=pos.5 진흙 석유 다이아몬드=pos.4 황금=pos.4 풍경=vis.7,pos.3 경치=vis.7,pos.4
+planet: 수성 금성 화성 목성 토성
+continent: 아시아 유럽 아프리카 북아메리카 남아메리카 오세아니아
+sea: 태평양 대서양 동해
+mountain: 백두산 한라산 에베레스트
+weather: 소나기 장마 폭설 우박 폭풍=neg.4,aro.6 황사=neg.3 미세먼지=neg.4 더위=som.6 추위=som.7 햇살=pos.4,vis.5 그늘 기온=num.4 습도 일기예보 벼락=aud.7,aro.6 기후
+time: 때 새벽 오전 오후 모레 올해 작년 내년 지난주 이번주 다음주 평일 휴일=pos.4 방학=pos.6 휴가=pos.6 연휴=pos.5 요일 달력 날짜 시대 시절=mem.5 기간 평생 영원 처음 마지막 최근 현재 그때 새해=pos.4
+weekday: 월요일 화요일 수요일 목요일 금요일=pos.3 토요일=pos.4 일요일=pos.4
+place: 아파트 주택 터널 항구 공항 역 기차역 정류장 주차장 고속도로 도로 골목 횡단보도 놀이터=pos.5 운동장 수영장 놀이공원=pos.7 노래방=pos.4,aud.5 카페=pos.3 빵집 편의점 마트 백화점 서점 약국 농장 밭 정원 마당 사무실 연구소 실험실 유치원 학원 복도 계단 현관 거실 침실 주방 옥상 지붕 천장 바닥 벽 울타리 미용실 시내 시골 동네 국경 해외 외국 현장 무대 자리 구석 주변 근처 감옥=neg.6 곳
+building: 빌딩 한옥 궁전 성 탑 박물관 미술관 영화관=pos.4 체육관 은행 우체국 경찰서 소방서 시청 교회 절 공장 호텔 대학교 초등학교 중학교 고등학교
+country: 캐나다 멕시코 브라질 러시아 인도 베트남 태국 북한 호주 이탈리아 스페인 이집트 조선 고려
+city: 인천 대구 광주 제주도 평양 베이징 런던 로마 독도
+object: 물병 캔 통 바구니 봉지 실 테이프 스티커 지갑 동전 카드 티켓 표 여권 상장=pos.5 메달=pos.6 포스터 일기 사전 교과서 동화책=pos.4 그림책=pos.4 만화책=pos.4 신문 택배 짐 배낭 단추 빨래 빗 칫솔 치약 샴푸 화장품 향수=gus.5 휴지 손수건 빗자루 쓰레기통 이불=pos.3,som.5 담요=som.5 베개=som.4 커튼 꽃병 화분 장식 블록=pos.3 퍼즐=cog.5 썰매=pos.4 그네=pos.5 미끄럼틀=pos.5 줄넘기 헬멧 텐트 양초 사다리 서랍 변기 상품 제품 기념품=mem.5 보물=pos.6 짝 쌍 조각 가루 방울 뚜껑 손잡이
+stationery: 공책 노트 수첩 볼펜 색연필=col.5 크레파스=col.5 물감=col.6 지우개 필통 도화지 색종이=col.5 스케치북 칠판
+tool: 드라이버 톱 도끼 저울 온도계 현미경=vis.6,cog.4 망원경=vis.6 돋보기=vis.5 나침반=spa.6 계산기=num.6 냄비 프라이팬 주전자 밥솥 포크 나이프 그물 낚싯대 장비 기구 부품 나사 톱니바퀴 파이프
+weapon: 방패 활 화살 갑옷 대포 폭탄=aro.8 미사일=aro.8 탱크
+vehicle: 보트 유람선 헬리콥터 드론 열기구 우주선=aro.4 전철 소방차=aud.5 경찰차=aud.5 구급차=aud.5,aro.5 마차 수레 킥보드 전기차
+appliance: 세탁기 청소기=aud.4 에어컨=som.5 선풍기=som.4 난로=som.6 전자레인지 라디오=aud.7 이어폰=aud.7 마이크=aud.6,mou.4 리모컨 모니터=vis.7 마우스 태블릿 충전기 배터리 전선 스위치 전구=vis.6 조명=vis.6 알람=aud.7 게임기=pos.5
+tech: 엔진 바퀴 센서 네트워크 앱 웹사이트 이메일 문자 메시지=lng.5,soc.4 유튜브 동영상 영상=vis.7 파일 비밀번호 로그인 검색 버튼 메뉴 설정 알고리즘 신경망 딥러닝 메모리=mem.6 업데이트 저장 삭제 입력 출력 신호 정보
+clothes: 셔츠 티셔츠 스웨터 점퍼 코트 정장 원피스 한복=pos.3 교복 잠옷 속옷 청바지 반바지 넥타이 목도리 벨트 주머니 선글라스 마스크 귀걸이 목걸이 운동화 구두 슬리퍼
+furniture: 탁자 테이블 서랍장 옷장 책장 벤치
+material: 유리 플라스틱 고무 가죽 솜 털실 벽돌 시멘트 페인트 도자기 기름 가스 연료
+metal: 금 구리 철 강철 쇠 알루미늄
+color: 연두색 하늘색 남색 은빛 금빛
+shape: 동그라미 세모 네모 삼각형 사각형 하트=pos.5 곡선 직선 줄무늬 무늬 모서리
+instrument: 바이올린 플루트 트럼펫 드럼 실로폰 리코더 피리 가야금 장구
+sound: 비명=neg.6,aro.8 속삭임 웃음소리=pos.5 울음소리=neg.4 발소리 빗소리=pos.2 새소리=pos.3 종 사이렌=aro.6 메아리
+music: 박자 악보 가사=lng.5 합창 연주 공연=pos.5 콘서트=pos.6 밴드 클래식 동요=pos.4 자장가=pos.4,aro.1 작곡
+lang: 낱말 문법 발음 사투리 존댓말 반말 속담 수수께끼=cog.5 퀴즈=cog.5 한글 자음 모음 받침 동사 형용사 명사 부사 조사 제목 주제 내용 줄거리 번역 대화=soc.6 토론 발표 수업 설명 소개 광고 뉴스 소문 잔소리=neg.4 불평=neg.4 핑계 부탁 명령 허락 거절=neg.3 동의 반대 의견 충고 경고=aro.5 축하=pos.7,soc.5 환영=pos.5 고백=aro.5 표현 별명 글씨
+language: 일본어 중국어 프랑스어 독일어 외국어
+story: 동화=pos.4 전설 신화 코미디=pos.5 결말 대사 드라마 애니메이션=pos.4 웹툰=pos.4 연극 뮤지컬 발레=mot.6 작품 디자인 감상 전시회 문학 미술=vis.7,col.5 방송 채널
+mind: 이성 본능 상식 지혜 유머=pos.5 눈치 창의력 상상력 기억력=mem.7 집중력 자신감=pos.5 책임감 죄책감=neg.6 공감=soc.6 욕심=neg.3 소원=pos.4 목표 결심 태도 버릇 매력=pos.5 재능=pos.4 관심 흥미=pos.4 무의식 착각 오해=neg.3 편견=neg.4 의심=neg.3 깨달음=pos.4 반성 명상=aro.1 집중 추론 지각 판단 추억=mem.8,pos.4 학습=mem.6,cog.6 이해 암기=mem.6
+feelpos: 감동 편안함=aro.1 여유=aro.2 보람 승리=aro.6 성공 행운 축복 친절=soc.6 배려=soc.6 존경=soc.6 신뢰=soc.6 애정=soc.7 열정=aro.7 흥분=aro.8 기대 고마움=soc.5 기운=aro.5 의욕=aro.5 그리움=mem.6,aro.3
+feelneg: 우울=aro.2 절망=aro.4 좌절 증오=aro.8,soc.5 짜증=aro.6 불만 긴장=aro.7 당황=aro.7 충격=aro.8 죄 처벌 복수=aro.7 배신=soc.6,aro.6 이별=soc.6 실패 불행 재난=aro.7 위기=aro.7 어려움 고민 한숨 폭력=aro.8 범죄=aro.6 살인=aro.9 거짓 공격=aro.8 위협=aro.7 낭비 가난 배고픔=som.5 피곤=aro.2 졸음=aro.1 겁=aro.6
+abstract: 존재 현실 논리 이론 원리 법칙 개념 관계=soc.4 관련 연결 시스템 혼란=neg.3 비교 반복 순서 차례 단계 과정 조건 상황 상태 경우 기본 증거 수준 정도 한계 가능성 우연 운명 기적=pos.6 핵심 결론 장점=pos.3 단점=neg.3 특징 성질 부분 전체 대부분 나머지 부족=neg.2 증가 감소 발전=pos.3 성장=pos.3 개선=pos.3 보호=pos.3 발명 발견=pos.4 관찰=vis.5 측정=num.5 계산=num.7 예측 평가 정리 해결=pos.4 정답=pos.4 실수=neg.3 잘못=neg.4 책임 권리 역할 과제 준비 연습 훈련 노력 고생=neg.3 도전=aro.5 모험=aro.6,pos.4 출발 도착 전달 예약 취소 완성=pos.4 영향 효과 유행 인기=pos.4,soc.5 도움=pos.5,soc.5 방해=neg.4 참여 경쟁=aro.5 협력=soc.6,pos.3 덕분=pos.3 탓=neg.3 때문 사건=aro.5 방식
+attr: 깊이=spa.5,num.4 넓이=spa.5,num.4 두께=num.4 굵기 형태=vis.7 향기=gus.7,pos.4 악취=gus.6,neg.5 분위기 인상 외모=vis.6,fac.5 시력=vis.7 체력=mot.5 품질 성능 기능 가격=num.7 비용=num.6 횟수=num.7 퍼센트=num.7 평균=num.8 순위=num.5 점수=num.7 성적=num.5,cog.4 난이도 밝기=vis.6 세로 가로 둘레 간격 규모
+school: 숙제=neg.2 시험=aro.5,neg.2 합격=pos.7 졸업=pos.5 입학=pos.4 교육 급식=gus.5 학년 반장 담임 예습 복습 면접=aro.6 장학금=pos.5 운동회=pos.5,mot.6 소풍=pos.7 수학여행=pos.7 체험 교훈 졸업식
+subject: 국어 지리 도덕 체육=mot.7 뇌과학 신경과학
+sci: 분자 전자 물질 고체 액체 기체 중력 진동 자석 광합성 소화 단백질 영양소 생태계 멸종=neg.5 온난화=neg.4 곰팡이=neg.3 신경세포 신경전달물질 대뇌 전전두엽=cog.7 운동피질=mot.8 시각피질=vis.9 장기기억=mem.9 단기기억=mem.8 작업기억=mem.7,cog.6 렘수면 수면=aro.0 각성=aro.7 자극 반응 통계=num.8 그래프=vis.5,num.6 분수=num.8 덧셈=num.9 뺄셈=num.9 곱셈=num.9 나눗셈=num.9 무한=num.5 자원
+society: 정부 국가 선거 투표 민주주의 법률 재판 전투=aro.8,neg.5 독립=pos.4 세금 인권 평등=pos.3 차별=neg.5 권력 전통=mem.5 예절 예의 기도 장례=neg.4 결혼=pos.6,soc.7 이혼=neg.4 연애=pos.6,soc.7 데이트=pos.6 단체 모임 회의 동아리 팀 기업 올림픽=pos.4,mot.5 민족 인류 봉사=pos.4,soc.6 기부=pos.5,soc.5 제도 정책 갈등=neg.4,aro.5
+econ: 경제 월급=pos.4 용돈=pos.4 수입 저축 대출 빚=neg.5 투자 보험 재산 이익=pos.4 할인=pos.4 배송 주문 구매 판매 소비 생산 현금 취업=pos.5 직장 승진=pos.6 은퇴 사업 장사 브랜드 고객 수익 경기 거스름돈 팁 공짜=pos.4 무료=pos.3 벌금=neg.4 보상 상금=pos.6
+sport: 농구 배구 탁구 테니스 배드민턴 골프 권투 태권도 씨름 마라톤 달리기 요가 등산=nat.5 스트레칭
+play: 캠핑=nat.5,pos.5 나들이=pos.5 관광=pos.5,spa.6 구경=vis.6,pos.4 독서=lng.7,cog.5 글쓰기=lng.7 수다=soc.6,mou.6 장난=pos.4 숨바꼭질=pos.5 가위바위보=pos.4 끝말잇기=lng.6,pos.4 물놀이=pos.6 불꽃놀이=pos.6,vis.7 놀이기구=pos.6 롤러코스터=aro.8,pos.4 마술=pos.4
+daily: 식사=gus.6 점심=gus.6 목욕=som.6,pos.3 샤워=som.6 세수 양치 청소 설거지 외출 외식=gus.5,pos.4 출근 퇴근 늦잠=pos.3 집안일 심부름 이사
+event: 축제=pos.7 잔치=pos.6 결혼식=pos.6 장례식=neg.5 기념일=pos.4,mem.5 대회 시합 결승=aro.7
+holiday: 설날 추석 크리스마스=pos.7 어린이날=pos.7 한글날
+unit: 센티미터 킬로미터 그램 킬로그램 톤 리터
+direction: 동쪽 서쪽 남쪽 북쪽 왼쪽 오른쪽 양쪽 이쪽 저쪽 그쪽 앞쪽 뒤쪽 위쪽 아래쪽 안쪽 바깥쪽 맞은편 건너편 반대편
+position: 중 위 안 옆 앞 뒤 아래 밑 밖 속 겉 곁 사이 가운데 중심 중앙 한가운데 꼭대기 정상 가장자리 중간 바깥
+`;
+
+ // ---- predicates ------------------------------------------------------------------------------------
+ const PREDS = `
+V mot.8 spa.5 | 걸어가다 뛰어가다 달려가다 돌아가다 돌아오다 들어가다 들어오다 나가다 나오다 올라가다 올라오다 내려가다 내려오다 지나가다 지나다 건너다 넘다 넘어가다 따라가다 따라오다 다가가다 다가오다 떠나다 다니다 다녀오다 돌아다니다 날아가다 날아오다 기어가다 헤매다 향하다 건너가다
+V mot.6 spa.6 | 도착하다 출발하다 이동하다 여행하다 산책하다 방문하다
+V mot.8 som.3 | 일어서다 엎드리다 숙이다 굽히다 펴다 뻗다 웅크리다 돌다 돌리다 구르다/reu 뒤집다 흔들다 흔들리다 떨다 떨리다 넘어지다 미끄러지다 쓰러지다 떨어지다 빠지다 오르다/reu 매달리다 뛰어내리다 뛰어오르다/reu 밟다
+V mot.7 obj.4 | 잡다 놓다 넣다 꺼내다 빼다 담다 붓다/s 따르다 쏟다 섞다 젓다/s 자르다/reu 썰다 깎다 찢다 접다 묶다 풀다 매다 덮다 가리다 걸다 붙이다 붙다 떼다 끼우다 끼다 꽂다 뽑다 심다 따다 줍다/b 모으다 나누다 쌓다 세우다 짓다/s 닦다 빨다 치우다 쓸다 털다 두드리다 긁다 문지르다/reu 쓰다듬다 꼬집다 찌르다/reu 누르다/reu 비비다 던지다 들다 올리다 밀다 당기다 끌다 치다 옮기다 놓치다 건네다
+V cog.7 vis.3 | 바라보다 쳐다보다 살펴보다 지켜보다 찾아보다 알아보다 알아내다 알아듣다/d 알아차리다 깨닫다/d 맛보다 들어보다 헷갈리다 고르다/reu 정하다 재다 외우다 떠올리다 바라다 참다 견디다 버티다 익히다 
+V cog.7 | 관찰하다 발견하다 추측하다 짐작하다 예상하다 예측하다 판단하다 결정하다 선택하다 비교하다 구별하다 분석하다 계산하다 측정하다 확인하다 검사하다 조사하다 탐험하다 실험하다 증명하다 해결하다 암기하다 기대하다 의심하다 확신하다 결심하다 집중하다 주의하다 조심하다 고민하다 계획하다 준비하다 연습하다 훈련하다 노력하다 시도하다 도전하다 포기하다 적응하다 발명하다 개발하다 설계하다 추억하다 그리워하다
+V lng.7 mou.5 soc.4 | 전하다 외치다 소리치다 지르다/reu 떠들다 속삭이다 중얼거리다 털어놓다 꾸짖다 놀리다 비웃다 속이다 숨기다 감추다 드러내다 밝히다 
+V lng.7 mou.4 soc.5 | 이야기하다 얘기하다 대화하다 전달하다 소개하다 안내하다 발표하다 주장하다 설득하다 토론하다 의논하다 질문하다 답하다 부탁하다 요청하다 요구하다 명령하다 허락하다 거절하다 동의하다 반대하다 찬성하다 인정하다 고백하다 번역하다 기록하다 표현하다 인사하다 환영하다 축하하다 위로하다 격려하다 응원하다 충고하다 경고하다 욕하다 비난하다 불평하다 변명하다 연락하다 전화하다 초대하다
+V soc.7 mot.3 | 사귀다 어울리다 헤어지다 모이다 다투다 괴롭히다 따돌리다 돌보다 보살피다 키우다 기르다/reu 먹이다 입히다 재우다 달래다 업다 껴안다 빌리다 빌려주다 돌려주다 갚다 이끌다 맡기다 시키다 구하다 살리다 데려가다 데려오다 모시다
+V soc.7 | 결혼하다 이혼하다 연애하다 협력하다 경쟁하다 화해하다 양보하다 배려하다 존경하다 존중하다 무시하다 배신하다 복수하다 보호하다 선물하다 기부하다 봉사하다 지도하다 관리하다 참석하다 참가하다 참여하다 가입하다 처벌하다 구조하다 
+V mot.5 som.4 gus.2 | 졸다 깨우다 벗다 갈아입다 굽다/b 볶다 끓이다 끓다 찌다 튀기다 데우다 식히다 얼리다 녹이다 녹다 얼다 익다 태우다 썩다 차리다 삼키다 씹다 핥다 뱉다 굶다 꿰매다 머물다 묵다 살아가다 살아남다 주무시다 드시다 계시다
+V mot.5 som.3 | 요리하다 식사하다 목욕하다 샤워하다 세수하다 양치하다 화장하다 청소하다 설거지하다 빨래하다 정리하다 수리하다 쇼핑하다 외출하다 운동하다 등산하다 구경하다 출근하다 퇴근하다 졸업하다 입학하다 취직하다 은퇴하다 이사하다
+V num.4 soc.4 obj.3 | 벌다 아끼다 얻다 훔치다 빼앗다 차지하다 지니다 챙기다 보내다 부치다 받아들이다 간직하다
+V num.4 soc.4 | 저축하다 투자하다 낭비하다 지불하다 결제하다 주문하다 예약하다 취소하다 교환하다 판매하다 구매하다 배달하다 보관하다 저장하다 소유하다
+V cog.4 | 생기다 나타나다 없어지다 벌어지다 그치다 이어지다 잇다/s 끊다 끊기다 끊어지다 남다 남기다 늘다 늘어나다 줄다 줄어들다 커지다 작아지다 많아지다 좋아지다 나빠지다 바뀌다 달라지다 낫다/s 다치다 앓다 걸리다 망가지다 부서지다 깨지다 깨뜨리다 찢어지다 터지다 터뜨리다 무너지다 열리다 닫히다 잠기다 잠그다 켜지다 채우다 비우다 넘치다 마르다/reu 젖다 적시다 식다 굳다 섞이다 합치다 갈라지다 흩어지다 퍼지다 번지다 쌓이다 묻히다 드러나다 이루다 이루어지다 마치다 맞추다 맞히다 어기다 닮다 내다 생겨나다 나다
+V nat.6 vis.3 | 시들다 비치다 반짝이다 번쩍이다 타오르다/reu 저물다 울리다 솟다 가라앉다 불다
+V nat.4 cog.3 | 폭발하다 발생하다 변화하다 발전하다 성장하다
+V ani.5 mot.5 | 물다 할퀴다 쪼다 낳다 사냥하다
+V pos.3 neg.3 aro.5 | 즐기다 즐거워하다 두려워하다 겁내다 불안해하다 반하다 설레다 망설이다 흐느끼다 지치다 피하다 도망치다 막다 부러워하다 부끄러워하다 고마워하다 미안해하다 아파하다 괴로워하다 외로워하다 짜증내다 짜증나다 겁나다 삐지다 토라지다 울먹이다 미소짓다/s 한숨쉬다
+V aro.6 | 감동하다 감탄하다 흥분하다 긴장하다 당황하다 실망하다 후회하다 질투하다 주저하다 안심하다 만족하다 위협하다 공격하다 승리하다 
+V pos.5 mot.5 | 장난치다 뛰어놀다 비기다 찍다 색칠하다 칠하다 연주하다 게임하다 낚시하다 캠핑하다 감상하다 독서하다 축구하다 야구하다
+V cog.5 obj.4 | 고장나다 작동하다 입력하다 출력하다 삭제하다 복사하다 검색하다 설치하다 실행하다 충전하다 연결하다 공유하다 녹음하다 재생하다 처리하다 학습하다 생성하다 자극하다 반응하다 조절하다 
+V cog.3 | 당하다 드리다 두다 대다 불리다 잡히다 팔리다 안기다 쫓다 쫓기다 쫓아가다 만들어지다 정해지다 속하다 포함하다 의미하다 뜻하다 나타내다 가리키다 대표하다 모자라다 통하다 지나치다 위하다
+A pos.6 cog.3 @평가 | 뛰어나다 우수하다 완벽하다 적당하다 알맞다 적절하다 올바르다/reu 옳다 정확하다 확실하다 분명하다 뚜렷하다 편리하다 유용하다 유명하다 특별하다 독특하다 진실하다 솔직하다 정직하다 공정하다 공평하다 당연하다 자연스럽다/b 굉장하다 엄청나다 흥미롭다/b 신비롭다/b 근사하다 화려하다 우아하다 사랑스럽다/b 잘생기다 깔끔하다 단정하다 순수하다 귀중하다
+A neg.4 cog.3 @평가 | 애매하다 복잡하다 단순하다 간단하다 쓸모없다 평범하다 특이하다 흔하다 드물다 어색하다 엉뚱하다 황당하다 심각하다 심하다 따분하다 시시하다 유치하다 우습다/b 소박하다 촌스럽다/b 못나다 끔찍하다 징그럽다/b 지저분하다 수상하다 사소하다 하찮다
+A soc.6 pos.5 @성격 | 상냥하다 다정하다 얌전하다 활발하다 명랑하다 씩씩하다 용감하다 부지런하다 성실하다 꼼꼼하다 침착하다 차분하다 너그럽다/b 겸손하다 공손하다 순하다 영리하다 현명하다 지혜롭다/b 슬기롭다/b 유쾌하다 믿음직하다 든든하다 어른스럽다/b 성숙하다 수줍다 어리다 느긋하다 선하다
+A soc.6 neg.5 @성격 | 냉정하다 무뚝뚝하다 소심하다 게으르다/reu 급하다 엄하다 엄격하다 까다롭다/b 거만하다 건방지다 버릇없다 무례하다 사납다/b 못되다 악하다 어리석다 둔하다 철없다 
+A pos.7 slf.4 aro.3 @기분 | 흐뭇하다 뿌듯하다 편안하다 평화롭다/b 평온하다 상쾌하다 개운하다 후련하다 벅차다 자랑스럽다/b 그립다/b 한가하다 포근하다 아늑하다
+A neg.6 slf.4 aro.5 @기분 | 쓸쓸하다 허전하다 서운하다 섭섭하다 속상하다 억울하다 분하다 답답하다 지겹다/b 귀찮다 괴롭다/b 고단하다 나른하다 멍하다 어지럽다/b 가렵다/b 간지럽다/b 따갑다/b 쓰리다 저리다 뻐근하다 시리다 두렵다/b 초조하다 당황스럽다/b 창피하다 쑥스럽다/b 민망하다 아쉽다/b 안타깝다/b 불쌍하다 가엾다 부럽다/b 얄밉다/b 밉다/b 지긋지긋하다 역겹다/b 바쁘다 정신없다
+A som.7 @온도 | 서늘하다 쌀쌀하다 선선하다 무덥다/b 후텁지근하다 미지근하다 따끈하다 훈훈하다
+A som.6 @상태 | 건조하다 축축하다 촉촉하다 눅눅하다 습하다 투명하다 탁하다
+A nat.5 vis.5 @날씨 | 맑다 흐리다
+A vis.6 num.4 @크기 | 커다랗다/h 조그맣다/h 자그맣다/h 거대하다 큼직하다 널찍하다 비좁다
+A vis.5 num.4 @길이 | 기다랗다/h 길쭉하다
+A spa.6 num.3 @깊이 | 깊다 얕다
+A vis.5 som.4 @굵기 | 굵다 가늘다
+A vis.4 som.5 @두께 | 두껍다/b 얇다 두툼하다
+A vis.7 obj.3 @모양 | 뚱뚱하다 통통하다 날씬하다 홀쭉하다 동그랗다/h 네모나다 세모나다 뾰족하다 납작하다 평평하다 울퉁불퉁하다 매끈하다 반듯하다 곧다 구불구불하다 비뚤다 가파르다/reu 날카롭다/b 무디다
+A som.8 @촉감 | 단단하다 튼튼하다 질기다 연하다 말랑하다 말랑말랑하다 물렁하다 푹신하다 쫄깃하다 바삭하다 끈적하다 미끄럽다/b 매끄럽다/b 거칠다 까칠하다 보들보들하다
+A som.6 mot.4 @무게 | 묵직하다
+A mot.3 neg.2 @힘 | 연약하다
+A mot.6 @속도 | 재빠르다/reu 
+A gus.8 @맛 | 짭짤하다 싱겁다/b 매콤하다 새콤하다 시큼하다 씁쓸하다 고소하다 구수하다 느끼하다 기름지다 비리다 상큼하다 신선하다 싱싱하다
+A gus.7 @냄새 | 향긋하다 향기롭다/b 지독하다 
+A aud.7 @소리 | 고요하다 요란하다 떠들썩하다 소란스럽다/b 
+A col.9 vis.7 @색 | 새빨갛다/h=빨강 새파랗다/h=파랑 샛노랗다/h=노랑 새하얗다/h=하양 새까맣다/h=검정
+A col.7 vis.6 @색 | 알록달록하다 울긋불긋하다 칙칙하다 화사하다 진하다 짙다 옅다
+A vis.8 @밝기 | 환하다 눈부시다 캄캄하다 컴컴하다 은은하다 흐릿하다 선명하다 희미하다
+A num.6 cog.3 | 충분하다 부족하다 넉넉하다 풍부하다 풍성하다 가득하다 수많다
+A cog.5 | 똑같다 색다르다/reu 남다르다/reu 동일하다 평등하다 일정하다 꾸준하다 틀림없다 상관없다 문제없다 유일하다 다양하다 저렇다/h 늦다 오래되다 낡다 영원하다
+A cog.5 @난이도 | 간편하다 
+A num.6 @가격 | 싸다 비싸다 저렴하다 
+A cog.4 @상태 | 멀쩡하다 무사하다 아슬아슬하다 자유롭다/b 한가롭다/b 혼란스럽다/b 어수선하다 가난하다 부유하다 깨어있다 비어있다 열려있다 닫혀있다 켜져있다 꺼져있다 낯설다 낯익다 익숙하다 친하다 서투르다/reu 능숙하다 가능하다 불가능하다 뻔하다 이롭다/b 해롭다/b 유익하다 진지하다 긴급하다 간절하다 철저하다 완전하다 
+`;
+
+  // ---- adverbs: "tag: word …" (only a few tags change behaviour; the rest mark the word as an adverb) -------
+  const ADV = `
+very: 굉장히 무척 몹시 상당히 완전히
+quite: 꽤 제법
+more: 훨씬 더욱
+little: 살짝 조금씩
+all: 전부
+enough: 충분히
+barely: 겨우
+only: 오직 단지 그저
+soon: 금방 당장 이따가
+finally: 드디어 마침내 결국
+suddenly: 갑자기 문득
+moment: 잠깐 잠시
+long: 오랫동안 한참
+early: 미리 일찍
+late: 늦게
+sometimes: 때때로
+often: 종종
+always: 언제나
+still: 여전히 아직도
+lately: 요새
+quiet: 조용히
+gently: 살살
+surely: 반드시 분명히 확실히
+exactly: 정확히 똑바로 제대로
+freely: 마음대로 함부로
+forcibly: 억지로 일부러
+byitself: 저절로 스스로 직접
+separately: 따로
+atonce: 한꺼번에
+gradually: 서서히 점점 차츰
+fast: 얼른 어서 급히
+carefully: 곰곰이 가만히
+but: 그러나 그렇지만 그래도
+so: 그러니까 따라서 그러므로
+or: 또는 혹은
+and: 게다가 또한
+if: 만일
+although: 비록 아무리
+because: 왜냐면
+onearth: 과연 설마 도대체 대체
+somehow: 어쩐지
+maybe: 아마도
+anyway: 어쨌든 아무튼
+rather: 차라리 오히려
+asif: 마치
+never: 결코 도저히
+notmuch: 그다지
+mimetic: 깡충깡충 반짝반짝 살금살금 두근두근 엉금엉금 뒤뚱뒤뚱 데굴데굴 펄쩍펄쩍 훨훨 쿨쿨 쌩쌩 졸졸 주룩주룩 펑펑 쨍쨍 솔솔 살랑살랑 꼬르륵 냠냠 꿀꺽 아삭아삭 싱글벙글 방긋방긋 깔깔 훌쩍훌쩍 멍멍 야옹 꿀꿀 음매 꼬끼오 짹짹 개굴개굴 어흥 윙윙 쾅 쿵 딩동 째깍째깍 활짝 꽉 푹 쭉
+`;
+  NS.VOCAB = { CATS, NOUNS, PREDS, ADV };
 })(typeof globalThis !== 'undefined' ? (globalThis.NS = globalThis.NS || {}) : (window.NS = window.NS || {}));
 </script>
 <script>
@@ -1372,7 +1644,7 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
   // pronouns / deictics -> special referents (resolved by the parser)
   const PRON = { 나: 'USER', 내: 'USER', 저: 'USER', 제: 'USER', 난: 'USER+TOP', 전: 'USER+TOP', 날: 'USER+OBJ', 내가: 'USER+SUB', 제가: 'USER+SUB', 나의: 'USER+GEN', 저의: 'USER+GEN',
     너: 'SELF', 네: 'SELF', 니: 'SELF', 넌: 'SELF+TOP', 널: 'SELF+OBJ', 네가: 'SELF+SUB', 니가: 'SELF+SUB', 너의: 'SELF+GEN', 당신: 'SELF', 자네: 'SELF', 그대: 'SELF',
-    우리: 'WE', 저희: 'WE', 이것: 'THIS', 이거: 'THIS', 이건: 'THIS+TOP', 이게: 'THIS+SUB', 그것: 'THAT', 그거: 'THAT', 그건: 'THAT+TOP', 그게: 'THAT+SUB', 저것: 'THAT', 저거: 'THAT', 걔: 'THAT', 얘: 'THIS' };
+    우리: 'WE', 저희: 'WE', 이것: 'THIS', 이거: 'THIS', 이건: 'THIS+TOP', 이게: 'THIS+SUB', 그것: 'THAT', 그거: 'THAT', 그건: 'THAT+TOP', 그게: 'THAT+SUB', 저것: 'THAT', 저거: 'THAT', 저건: 'THAT+TOP', 저게: 'THAT+SUB', 이걸: 'THIS+OBJ', 그걸: 'THAT+OBJ', 저걸: 'THAT+OBJ', 걔: 'THAT', 얘: 'THIS' };
   // question words -> slot type
   const QWORD = { 뭐: 'what', 뭘: 'what+OBJ', 뭔: 'what+ADN', 뭐가: 'what+SUB', 뭔가: 'something', 무엇: 'what', 무얼: 'what+OBJ', 뭣: 'what', 머: 'what', 누구: 'who', 누가: 'who+SUB', 누굴: 'who+OBJ', 어디: 'where', 어딘: 'where+TOP', 언제: 'when', 왜: 'why', 어떻게: 'how', 어째서: 'why',
     무슨: 'which', 어떤: 'which', 어느: 'which', 몇: 'howmany', 얼마: 'howmuch', 얼마나: 'howmuch' };
@@ -1400,8 +1672,10 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
   // ---- build runtime structures ---------------------------------------------------
   const concepts = new Map();                                  // cid -> concept
   const surface = new Map();                                   // surface -> [{cid, pos, f(form feats)}]
+  const kids = new Map();                                      // category noun -> [member nouns]: the lexicon's own is-a knowledge
   const parseFeats = s => { const f = {}; if (!s) return f; for (const tok of s.split(/[ ,]+/)) { if (!tok) continue; const m = tok.match(/^([a-z]+)(\.\d+|\d(?:\.\d+)?)$/); if (m) f[m[1]] = parseFloat(m[2].startsWith('.') ? '0' + m[2] : m[2]); } return f; };
-  function addSurface(s, rec) { if (!surface.has(s)) surface.set(s, []); const arr = surface.get(s); if (!arr.some(r => r.cid === rec.cid && r.pos === rec.pos && JSON.stringify(r.f || {}) === JSON.stringify(rec.f || {}))) arr.push(rec); }
+  const sameF = (a, b) => { a = a || {}; b = b || {}; let n = 0; for (const k in a) { if (a[k] !== b[k]) return false; n++; } let m = 0; for (const k in b) m++; return n === m; };
+  function addSurface(s, rec) { let arr = surface.get(s); if (!arr) { surface.set(s, [rec]); return; } if (!arr.some(r => r.cid === rec.cid && r.pos === rec.pos && sameF(r.f, rec.f))) arr.push(rec); }
   function addConcept(cid, pos, f, extra) {
     let c = concepts.get(cid);
     if (!c) { c = Object.assign({ cid, pos, f: f || {}, known: true }, extra || {}); concepts.set(cid, c); }
@@ -1410,37 +1684,79 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
     c.aro = c.f.aro != null ? c.f.aro : Math.min(1, 0.25 + 0.5 * Math.abs(c.val));
     return c;
   }
+  // the wider vocabulary (vocab.js) is merged in after the core entries; a word the core already has is left alone
+  const VOC = NS.VOCAB || null;
+  if (VOC) for (const k in VOC.CATS) if (!CATS[k]) CATS[k] = VOC.CATS[k];
   const catParent = {};
-  for (const line of NOUNS.trim().split('\n')) {
-    const [cat, rest] = line.split(':'); const [parent, defF] = CATS[cat.trim()]; const base = parseFeats(defF);
-    for (const w of rest.trim().split(/\s+/)) {
-      const [word, ov] = w.split('=');
-      const f = Object.assign({}, base, parseFeats(ov));
-      addConcept(word, 'N', f, { cat: cat.trim(), parent: parent && parent !== word ? parent : (concepts.get(word) || {}).parent });
-      addSurface(word, { cid: word, pos: 'N' });
+  function addNounLines(text, extra) {
+    for (const line of text.trim().split('\n')) {
+      const i = line.indexOf(':'); if (i < 0) continue;
+      const cat = line.slice(0, i).trim(), [parent, defF] = CATS[cat], base = parseFeats(defF);
+      for (const w of line.slice(i + 1).trim().split(/\s+/)) {
+        const [word, ov] = w.split('='); if (!word) continue;
+        if (extra && (concepts.has(word) || surface.has(word))) continue;
+        const f = Object.assign({}, base, parseFeats(ov));
+        addConcept(word, 'N', f, { cat, parent: parent && parent !== word ? parent : (concepts.get(word) || {}).parent });
+        addSurface(word, { cid: word, pos: 'N' });
+      }
+      catParent[cat] = parent;
     }
-    catParent[cat.trim()] = parent;
   }
+  addNounLines(NOUNS, false);
   for (const pair of NOUN_ALIAS.trim().split(/\s+/)) { const [a, b] = pair.split('='); if (concepts.has(b)) addSurface(a, { cid: b, pos: 'N' }); }
+  if (VOC) addNounLines(VOC.NOUNS, true);
+  for (const c of concepts.values()) if (c.pos === 'N' && c.parent && concepts.has(c.parent)) { let a = kids.get(c.parent); if (!a) kids.set(c.parent, a = []); a.push(c.cid); }
+
+  // predicates: every surface form is generated by the conjugation rules in korean.js
   const preds = [];
-  for (const line of PREDS.trim().split('\n')) {
-    const m = line.trim().match(/^(\S+)\s+([VA])\s*(.*)$/); if (!m) continue;
-    let [lem, cls] = m[1].split('/'); cls = cls || '';
-    const pos = m[2]; let rest = m[3], attr = null, value = null;
-    const am = rest.match(/@(\S+)/); if (am) { [attr, value] = am[1].split('='); rest = rest.replace(/@\S+/, ''); }
-    const cid = lem.replace(/2$/, '') === lem ? lem : lem;       // 쓰다2 keeps its own id
-    const stem = lem.replace(/2$/, '').slice(0, -1);
-    addConcept(cid, pos, parseFeats(rest), { stem, cls, attr, value });
-    preds.push(cid);
-    if (cid === '이다') continue;                               // copula handled separately
-    for (const [s, f] of K.forms(stem, cls, pos)) addSurface(s, { cid, pos, f });
+  function addPred(lem, cls, pos, f, extra) {
+    const stem = lem.replace(/2$/, '').slice(0, -1); cls = cls || '';
+    const c = addConcept(lem, pos, f, Object.assign({ stem, cls }, extra || {}));
+    preds.push(lem);
+    if (lem === '이다') return c;                               // copula handled separately
+    // a verb that only occurs after a subject ("냄새가 나다") must not swallow pronoun forms such as 나야 / 나라
+    const skip = c.bound ? (s => concepts.has(s) || (PRON[stem] && s.startsWith(stem) && COPULA[s.slice(stem.length)] != null)) : null;
+    const put = (s, ff) => { if (!(skip && skip(s))) addSurface(s, { cid: lem, pos, f: ff }); };
+    for (const [s, ff] of K.forms(stem, cls, pos)) put(s, ff);
     if (pos === 'V') {                                           // fused auxiliary constructions: 말해봐, 알려줘, 가지마, 먹고싶어 …
       const I = K.inf(stem, cls);
       const AUXF = [[I + '봐', { aux: 'try' }], [I + '봐요', { aux: 'try' }], [I + '보세요', { aux: 'try', m: 'i' }], [I + '줘', { aux: 'please' }], [I + '줘요', { aux: 'please' }], [I + '주세요', { aux: 'please', m: 'i' }], [I + '줄래', { aux: 'please', m: 'q' }], [I + '줄게', { aux: 'offer', t: 'f' }],
         [I + '버려', { aux: 'compl' }], [I + '버렸어', { aux: 'compl', t: 'p' }], [I + '버릴거야', { aux: 'compl', t: 'f' }], [I + '버릴게', { aux: 'compl', t: 'f' }], [stem + '지마', { aux: 'neg', m: 'i' }], [stem + '지말아', { aux: 'neg', m: 'i' }], [stem + '지마세요', { aux: 'neg', m: 'i' }],
         [stem + '고싶어', { aux: 'want' }], [stem + '고싶다', { aux: 'want' }], [stem + '고있어', { aux: 'prog' }], [stem + '고있니', { aux: 'prog', m: 'q' }], [I + '도돼', { aux: 'may', m: 'q' }]];
-      for (const [s, f] of AUXF) addSurface(s, { cid, pos, f });
+      for (const [s, ff] of AUXF) put(s, ff);
     }
+    return c;
+  }
+  for (const line of PREDS.trim().split('\n')) {
+    const m = line.trim().match(/^(\S+)\s+([VA])\s*(.*)$/); if (!m) continue;
+    let [lem, cls] = m[1].split('/');
+    const pos = m[2]; let rest = m[3], attr = null, value = null;
+    const am = rest.match(/@(\S+)/); if (am) { [attr, value] = am[1].split('='); rest = rest.replace(/@\S+/, ''); }
+    addPred(lem, cls, pos, parseFeats(rest), { attr, value });   // 쓰다2 keeps its own id
+  }
+  const skippedLight = [];                                       // "X하다" verbs left to the derivation rule below
+  if (VOC) for (const line of VOC.PREDS.trim().split('\n')) {
+    const bar = line.indexOf('|'); if (bar < 0) continue;
+    const hm = line.slice(0, bar).trim().match(/^([VA])\s*(.*)$/); if (!hm) continue;
+    const pos = hm[1]; let rest = hm[2], attr = null;
+    const am = rest.match(/@(\S+)/); if (am) { attr = am[1]; rest = rest.replace(/@\S+/, ''); }
+    const f = parseFeats(rest);
+    for (const w of line.slice(bar + 1).trim().split(/\s+/)) {
+      const [lc, value] = w.split('='), [lem, cls] = lc.split('/'); if (!lem || concepts.has(lem)) continue;
+      if (pos === 'V' && lem.length > 2 && lem.endsWith('하다')) { const b = concepts.get(lem.slice(0, -2)); if (b && b.pos === 'N') { skippedLight.push(lem); continue; } }
+      addPred(lem, cls, pos, Object.assign({}, f), Object.assign({ attr, value: value || null }, lem === '나다' ? { bound: 'SUB' } : null));
+    }
+  }
+  if (VOC) for (const line of VOC.ADV.trim().split('\n')) {
+    const i = line.indexOf(':'); if (i < 0) continue; const tag = line.slice(0, i).trim();
+    for (const w of line.slice(i + 1).trim().split(/\s+/)) if (w && ADV[w] == null && !concepts.has(w)) ADV[w] = tag;
+  }
+  // noun + 하다 is a productive rule (청소 -> 청소하다): such a verb is created the first time it is needed
+  function deriveLight(cid) {
+    if (typeof cid !== 'string' || cid.length < 3 || !cid.endsWith('하다')) return undefined;
+    const b = concepts.get(cid.slice(0, -2)); if (!b || b.pos !== 'N') return undefined;
+    const f = Object.assign({}, b.f); f.mot = Math.max(f.mot || 0, 0.3);
+    return addConcept(cid, 'V', f, { stem: cid.slice(0, -1), cls: '', derived: true, base: b.cid, learned: !!b.learned });
   }
   for (const s of ['마', '마라', '마요', '마세요', '말아', '말아요', '말아줘', '말라고']) addSurface(s, { cid: '말다', pos: 'V', f: { m: 'i' } });
   for (const [s, c] of [['어떠니', '어떻다'], ['어떠냐', '어떻다'], ['어떤가', '어떻다'], ['어떠세요', '어떻다'], ['그러니', '그렇다'], ['그러냐', '그렇다']]) addSurface(s, { cid: c, pos: 'A', f: { m: 'q' } });
@@ -1452,12 +1768,73 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
   for (const c in COLOR_FORM) { const k = concepts.get(c); if (k) { k.adjStem = COLOR_FORM[c][0]; k.adjCls = COLOR_FORM[c][1]; k.nounForm = COLOR_FORM[c][2]; k.attr = '색'; } }
 
   const Lex = {
-    FMAP, FEATS, FNAME, CATS, concepts, surface, PRON, QWORD, ADV, INTJ, JOSA, COPULA, DET, QFUSED, NATIVE_NUM, SINO, COUNTERS, PRAISE, INSULT, preds, catParent,
-    get(cid) { return concepts.get(cid); },
+    FMAP, FEATS, FNAME, CATS, concepts, surface, PRON, QWORD, ADV, INTJ, JOSA, COPULA, DET, QFUSED, NATIVE_NUM, SINO, COUNTERS, PRAISE, INSULT, preds, catParent, kids, skippedLight,
+    get(cid) { return concepts.get(cid) || deriveLight(cid); },
     // learn a new word form (a noun unless told otherwise)
     learn(word, pos, f) { const c = addConcept(word, pos || 'N', f || {}, { learned: true, known: false }); addSurface(word, { cid: word, pos: pos || 'N' }); return c; },
+    // learn a new verb or adjective from its dictionary form; every conjugated form then follows from the rules
+    learnPred(lemma, pos, cls, f, extra) { if (concepts.has(lemma)) return concepts.get(lemma); return addPred(lemma, cls || '', pos === 'A' ? 'A' : 'V', f || {}, Object.assign({ learned: true, known: false }, extra || {})); },
     // drop every word that was taught at run time (used by "forget everything")
-    forgetLearned() { for (const [cid, c] of Array.from(concepts.entries())) { if (!c.learned) continue; concepts.delete(cid); const arr = surface.get(cid); if (arr) { const keep = arr.filter(r => r.cid !== cid); if (keep.length) surface.set(cid, keep); else surface.delete(cid); } } },
+    forgetLearned() {
+      const gone = new Set(); for (const [cid, c] of Array.from(concepts.entries())) if (c.learned) { gone.add(cid); concepts.delete(cid); }
+      if (!gone.size) return;
+      for (const [s, arr] of Array.from(surface.entries())) { if (!arr.some(r => gone.has(r.cid))) continue; const keep = arr.filter(r => !gone.has(r.cid)); if (keep.length) surface.set(s, keep); else surface.delete(s); }
+      for (let i = preds.length - 1; i >= 0; i--) if (gone.has(preds[i])) preds.splice(i, 1);
+    },
+    // members of a category according to the lexicon itself (innate nouns only)
+    kidsOf(cid) { return kids.get(cid) || []; },
+    // run the conjugation rules backwards: which dictionary forms could have produced this surface form?
+    guessPred(w) {
+      if (!/^[가-힣]{2,9}$/.test(w)) return [];
+      const out = [], seen = new Set(), com = K.com, dec = K.dec;
+      const tryStem = (stem, cls, rank) => {
+        if (!stem || stem.length > 6 || !/^[가-힣]+$/.test(stem)) return;
+        for (const pos of ['V', 'A']) {
+          const key = stem + '/' + cls + '/' + pos; if (seen.has(key)) continue; seen.add(key);
+          let hit = null; try { for (const [s, ff] of K.forms(stem, cls, pos)) if (s === w) { hit = ff; break; } } catch (e) { hit = null; }
+          if (!hit) continue;
+          // a stem that still carries an ending (뒹굴었-, 뒹굴어-) is a worse reading than a bare one (뒹굴-)
+          const ls = stem[stem.length - 1], lt = K.JONG[dec(ls)[2]];
+          const lv = K.JUNG[dec(ls)[1]];
+          const pen = (lt === 'ㅆ' || ls === '겠' ? 2 : 0) + (stem.length > 1 && /[어아여워와]/.test(ls) ? 1.5 : 0) + (stem.length === 1 ? 0.5 : 0)
+            + (!lt && stem.length > 1 && /[ㅕㅝㅘㅙ]/.test(lv) ? 1 : 0)                  // -려, -춰 at the end of a "stem" is usually 리+어, 추+어
+            + (lt === 'ㄹ' && hit.t === 'f' ? 0.2 : 0);                               // 거릴거야: 거리+ㄹ거야 before 거릴+거야
+          out.push({ lemma: stem + '다', stem, cls, pos, f: hit, rank: rank + pen });
+        }
+      };
+      for (let k = 1; k <= w.length; k++) {
+        const pre = w.slice(0, k), head = pre.slice(0, -1), last = pre[k - 1], [c, v, t] = dec(last), V = K.JUNG[v], T = K.JONG[t];
+        tryStem(pre, '', pre.endsWith('하') ? 0 : 1);                                  // 먹+어, 하+고
+        if (t) { tryStem(head + com(c, v, 0), '', 1); }                               // 간 = 가+ㄴ, 갔 = 가+ㅆ
+        if (!t || T === 'ㄴ' || T === 'ㅂ') tryStem(head + com(c, v, K.JONG.indexOf('ㄹ')), '', 2);   // 아는 = 알+는, 압니다 = 알+ㅂ니다
+        if (V === 'ㅐ' && K.CHO[c] === 'ㅎ') tryStem(head + '하', '', 0);              // 해 = 하+여
+        const un = { ㅘ: 'ㅗ', ㅝ: 'ㅜ', ㅕ: 'ㅣ', ㅙ: 'ㅚ', ㅓ: 'ㅡ', ㅏ: 'ㅡ' }[V];
+        if (un) tryStem(head + com(c, K.JUNG.indexOf(un), 0), '', un === 'ㅡ' ? (K.CHO[c] === 'ㅇ' ? 4.5 : 2) : 1); // 봐 = 보+아, 배워 = 배우+어, 마셔 = 마시+어, 써 = 쓰+어
+        if (head) {
+          const [hc, hv, ht] = dec(head[head.length - 1]), HT = K.JONG[ht], hh = head.slice(0, -1);
+          if (HT === 'ㄹ' && K.CHO[c] === 'ㄹ' && (V === 'ㅏ' || V === 'ㅓ')) tryStem(hh + com(hc, hv, 0) + '르', 'reu', 0.5);          // 몰라 = 모르+아
+          if (K.CHO[c] === 'ㅇ' && !ht) {
+            if (V === 'ㅝ' || V === 'ㅜ') tryStem(hh + com(hc, hv, K.JONG.indexOf('ㅂ')), 'b', 3);      // 귀여워 = 귀엽+어, 더운 = 덥+은
+            if (V === 'ㅘ') tryStem(hh + com(hc, hv, K.JONG.indexOf('ㅂ')), 'bo', 3);                   // 도와 = 돕+아
+            if (V === 'ㅓ' || V === 'ㅏ' || V === 'ㅡ') tryStem(hh + com(hc, hv, K.JONG.indexOf('ㅅ')), 's', 4);   // 지어 = 짓+어
+          }
+          if (K.CHO[c] === 'ㅇ' && HT === 'ㄹ' && (V === 'ㅓ' || V === 'ㅏ' || V === 'ㅡ')) tryStem(hh + com(hc, hv, K.JONG.indexOf('ㄷ')), 'd', 4);   // 들어 = 듣+어
+        }
+        if (!t && (V === 'ㅐ' || V === 'ㅒ' || V === 'ㅔ')) { const base = { ㅐ: 'ㅏ', ㅒ: 'ㅑ', ㅔ: 'ㅓ' }[V]; tryStem(head + com(c, K.JUNG.indexOf(base), K.JONG.indexOf('ㅎ')), 'h', 4); }   // 동그래 = 동그랗+아
+      }
+      // one analysis per dictionary form; the regular reading first
+      const best = new Map(); for (const g of out) { const k = g.lemma + '/' + g.cls; const cur = best.get(k); if (!cur || (g.pos === 'V' && cur.pos !== 'V')) best.set(k, Object.assign({}, g, { both: !!cur || out.some(o => o !== g && o.lemma === g.lemma && o.cls === g.cls) })); }
+      return Array.from(best.values()).sort((a, b) => a.rank - b.rank || a.stem.length - b.stem.length);
+    },
+    // how many words the lexicon holds, by part of speech (derived "X하다" verbs and words taught at run time are counted apart)
+    stats() {
+      const n = { N: 0, V: 0, A: 0, learned: 0, derived: 0 };
+      for (const c of concepts.values()) { if (c.derived || c.cid.indexOf(' ') >= 0) n.derived++; else if (c.learned) n.learned++; else n[c.pos] = (n[c.pos] || 0) + 1; }   // "책상 위" is a phrase, not a word
+      n.ADV = Object.keys(ADV).length;
+      n.func = Object.keys(PRON).length + Object.keys(QWORD).length + Object.keys(INTJ).length + Object.keys(JOSA).length + Object.keys(DET).length + Object.keys(NATIVE_NUM).length + Object.keys(SINO).length + COUNTERS.length;
+      n.total = n.N + n.V + n.A + n.ADV; n.forms = surface.size;
+      return n;
+    },
     lookup(s) { return surface.get(s) || null; },
     // regional activation pattern for a concept: Float32Array(89) (68 cortex + 14 subcortex + 7 extra)
     pattern(cid) {
@@ -1491,12 +1868,44 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
   const K = NS.K, L = NS.Lex;
   const AUX1 = new Set(['봐', '줘', '돼', '해', '자', '가', '와', '줄래', '볼래', '할래', '봐라', '줘라']);
   const isHangul = s => /^[가-힣]+$/.test(s);
+  const BOUND = new Set(); for (const c of L.concepts.values()) if (c.bound) BOUND.add(c.cid);
+  // particle allomorphs agree with the sound before them: 책+은 / 사과+는, 책+이야 / 사과+야
+  const NEED_B = new Set(['은', '이', '을', '과', '으로', '이랑', '이나', '아', '이란', '이라는', '이라고']);
+  const NEED_V = new Set(['는', '가', '를', '와', '로', '랑', '나', '야', '란', '라는', '라고']);
+  const endsRieul = w => { const d = K.dec(w[w.length - 1]); return K.JONG[d[2]] === 'ㄹ'; };
+  function agree(prev, s, isCop) {
+    const w = prev.s, lastCh = w[w.length - 1]; if (!K.isSyl(lastCh)) return 0;
+    if (prev.pos === 'PRON') { if (/^(내|네|제|니)$/.test(w)) return 3; if (s === '가' && /^(나|너|저)$/.test(w)) return 3; }   // 내가 / 네가 / 제가 are listed whole
+    const b = K.hasBatchim(w);
+    if (isCop) return b ? (/^[이입인일임]/.test(s) ? 0 : 1.2) : (/^(이야|이에요|이니|이냐|이지|이네|이구나|이잖아|이거든|이죠|이래|이라서|이니까|이고)$/.test(s) ? 1.2 : 0);   // 책야 ✗ 책이야 ✓ / 사과이야 ✗ 사과야 ✓ (사과이다, 사과입니다 are fine)
+    if (b && NEED_V.has(s)) return s === '로' && endsRieul(w) ? 0 : 1.2;
+    if (!b && NEED_B.has(s)) return 1.2;                         // a wrong allomorph is still read as a particle if nothing fits better
+    return 0;
+  }
+  let CTX = null;                                                // context of the eojeol being segmented
+  // argument patterns that homographic verbs prefer (used only to choose between readings of one and the same form)
+  const SEL = {
+    펴다: c => c.obj ? 1 : -1, 피다: c => c.obj ? -1 : 1,
+    걸다: c => c.obj && !c.objSpa ? 1 : -1, 걷다: c => c.obj && !c.objSpa ? -1 : 1,     // 길을 걸어 is walking, 옷을 걸어 is hanging
+    들다: c => c.obj && !c.objAud ? 1 : -1, 듣다: c => c.obj && !c.objAud ? -1 : 1,
+    물다: c => c.subjAni && !c.dat ? 1 : -1, 묻다: c => c.subjAni && !c.dat ? -1 : 1,
+    사다: c => c.obj && !c.loc ? 1 : -1, 살다: c => c.obj && !c.loc ? -1 : 1,
+  };
+  const POSN = new Set(['위', '아래', '밑', '안', '속', '밖', '바깥', '앞', '뒤', '옆', '곁', '사이', '가운데', '근처', '주변', '맞은편', '건너편', '꼭대기', '한가운데', '왼쪽', '오른쪽', '앞쪽', '뒤쪽', '위쪽', '아래쪽', '안쪽', '바깥쪽']);
+  const CNT_SURE = ['살', '개', '명', '마리', '번', '시', '분', '초', '년', '월', '권', '잔', '대', '층', '원'];
+  const DEPN = new Set(['것', '거', '게', '걸', '건', '수', '줄', '때', '중', '적', '데', '동안', '뿐', '만큼', '대로', '척', '듯', '뒤', '후', '다음', '채', '바', '탓', '덕분', '사이', '사람', '분']);
 
   // ---- candidate tokens for a substring ------------------------------------------
   function candidates(sub, atStart, atEnd, ctx) {
     const out = [];
     const lex = L.lookup(sub);
-    if (lex) for (const r of lex) out.push({ s: sub, pos: r.pos, cid: r.cid, f: r.f || {}, cls: r.pos === 'N' ? 'N' : 'V' });
+    if (lex) for (const r of lex) {
+      if (BOUND.has(r.cid)) {                                    // "냄새가 나": 나다 is only read as a verb right after its subject
+        if (!atStart || !ctx || !(ctx.prevSub || ctx.prevBare)) continue;
+        if (ctx.subFlies && lex.some(x => x.cid === '날다')) continue;        // "새가 난다" is 날다; "냄새가 난다" is 나다
+        out.push({ s: sub, pos: r.pos, cid: r.cid, f: r.f || {}, cls: 'V', bonus: ctx.prevSub ? -1.2 : 0 });
+      } else out.push({ s: sub, pos: r.pos, cid: r.cid, f: r.f || {}, cls: r.pos === 'N' ? 'N' : 'V' });
+    }
     if (L.PRON[sub] && atStart && (atEnd || !L.PRON[sub].includes('+'))) out.push({ s: sub, pos: 'PRON', ref: L.PRON[sub], cls: 'N' });
     if (L.QWORD[sub]) out.push({ s: sub, pos: 'Q', q: L.QWORD[sub], cls: 'N' });
     if (L.ADV[sub] && (atStart || sub.length > 1)) out.push({ s: sub, pos: 'ADV', adv: L.ADV[sub], cls: 'A' });
@@ -1519,6 +1928,10 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
         if (prev && (prev.pos === 'J' || prev.pos === 'COP')) c += 4;
         if (prev && prev.pos === 'UNK' && tok.cid !== '하다') c += 2.5;       // an unknown noun glued to a verb is rare: 라마+는, not 라+마는
         if (tok.f && tok.f.dict && prev) c += 1;
+        if (tok.f && (tok.f.c === 'even' || tok.f.c === 'must')) c += 0.2;      // 노래+도 / 노래+야 (the song) before 노랗다 + 도 / 야
+        if (tok.f && tok.f.rare) c += 0.1;                                    // the -나 question ending is rare: 신나 is 신나다, not 신다
+        if (tok.f && tok.f.a && atEnd && CTX && CTX.final) c += 0.3;         // an adnominal form does not normally end a sentence
+        if (tok.bonus) c += tok.bonus;
         return c;
       }
       case 'PRON': return (prev ? 3 : 0.5) + (n === 1 && !atEnd ? 0.1 : 0);
@@ -1532,27 +1945,27 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
         if (!prev) return 99;
         if (tok.role === 'POL') return atEnd ? 0.2 : 9;
         if (tok.s === '고') return prev.cls === 'V' && atEnd ? 0.5 : 9;
-        if (prev.cls === 'N') return 0.3 - 0.03 * n + ((tok.role === 'VOC' || tok.role === 'OR') ? 0.25 : 0) + (/^(이라는|라는|이란|란)$/.test(tok.s) ? 2.0 : 0);
+        if (prev.cls === 'N') return 0.3 - 0.03 * n + ((tok.role === 'VOC' || tok.role === 'OR') ? 0.25 : 0) + (/^(이라는|라는|이란|란)$/.test(tok.s) ? 2.0 : 0) + agree(prev, tok.s, false) + (tok.role === 'AND' && atEnd && CTX && CTX.final ? 1.0 : 0);
         if (prev.pos === 'J') return /^(TOP|SUB|OBJ|ALSO|VOC|GEN|POL|OR)$/.test(prev.role) ? 9 : 0.6;   // 에서+는 stacks, 도+는 or 야+는 do not
-        if (prev.cls === 'V' && prev.f && prev.f.n) return 0.4;
+        if (prev.cls === 'V' && prev.f && (prev.f.n || prev.f.dict)) return 0.4;       // 먹기+는, and a quoted dictionary form: 먹다+는
         if (prev.cls === 'V' && (tok.s === '도' || tok.s === '만' || tok.s === '는' || tok.s === '까지')) return 1.2;
         return 9;
       }
-      case 'COP': return prev && prev.cls === 'N' ? 0.36 - 0.02 * n : 9;
+      case 'COP': return prev && prev.cls === 'N' ? 0.36 - 0.02 * n + agree(prev, tok.s, true) : 9;
       case 'UNK': return 2.0 + 0.9 * n + (prev && prev.pos === 'UNK' ? 50 : 0) + (prev && (prev.pos === 'J' || prev.pos === 'COP') ? 8 : prev && prev.cls !== 'A' && prev.pos !== 'UNK' ? 1.5 : 0);
     }
     return 9;
   }
   // segment one eojeol (space-delimited chunk) into morpheme tokens
   function segment(w, ctx) {
-    const n = w.length;
+    const n = w.length; CTX = ctx || null;
     if (L.QFUSED[w]) { const [a, b] = L.QFUSED[w]; return [{ s: a, pos: 'Q', q: L.QWORD[a], cls: 'N' }, { s: b, pos: 'COP', f: L.COPULA[b] || {}, cls: 'C' }]; }
     // Viterbi over (position, kind of the last token): the cost of a token depends on what precedes it, so the
     // cheapest analysis of a prefix is not always the right one to extend ("망고" + "는", not "망" + "고는").
     const best = Array.from({ length: n + 1 }, () => new Map()); best[0].set('^', { c: 0, toks: [] });
     const kind = t => t.pos + '|' + t.cls + '|' + (t.f && t.f.n ? 1 : 0) + '|' + (t.s.length === 1 ? 1 : 0) + '|' + (t.pos === 'J' ? t.role : '');
     for (let i = 1; i <= n; i++) {
-      for (let j = Math.max(0, i - 8); j < i; j++) {
+      for (let j = Math.max(0, i - 10); j < i; j++) {
         if (!best[j].size) continue;
         const sub = w.slice(j, i), cands = candidates(sub, j === 0, i === n, ctx);
         if (isHangul(sub) || /^[a-zA-Z가-힣]+$/.test(sub)) cands.push({ s: sub, pos: 'UNK', cls: 'N' });
@@ -1591,16 +2004,59 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
       else {
         const sm = w.match(/^([영공일이삼사오육칠팔구십백천]+)(살|개|명|마리|번|시|분|년|월|원)(.*)$/);
         const sn = sm ? sinoNumber(sm[1]) : null;
-        if (sn != null && sm[1].length >= 1 && !(L.lookup(w))) segs = [{ s: sm[1], pos: 'NUM', num: sn, cls: 'N' }, { s: sm[2], pos: 'CNT', cls: 'N' }].concat(sm[3] ? restAfterNum(sm[3]) : []);
-        else { const lastTok = toks[toks.length - 1]; segs = segment(w, { intjOK: toks.every(x => x.pos === 'INTJ'), afterNum: !!lastTok && (lastTok.pos === 'NUM' || (lastTok.pos === 'Q' && lastTok.q === 'howmany')) }); }
+        const nounFirst = sm && (() => { for (let k = sm[1].length + sm[2].length; k <= Math.min(w.length, 6); k++) if ((L.lookup(w.slice(0, k)) || []).some(r => r.pos === 'N')) return true; return false; })();   // 공원, 영원, 이번주 are words, not 0원 / 2번
+        if (sn != null && sm[1].length >= 1 && !(L.lookup(w)) && !nounFirst) segs = [{ s: sm[1], pos: 'NUM', num: sn, cls: 'N' }, { s: sm[2], pos: 'CNT', cls: 'N' }].concat(sm[3] ? restAfterNum(sm[3]) : []);
+        else {
+          const lastTok = toks[toks.length - 1], prev2 = toks[toks.length - 2];
+          segs = segment(w, { intjOK: toks.every(x => x.pos === 'INTJ'), afterNum: !!lastTok && (lastTok.pos === 'NUM' || (lastTok.pos === 'Q' && lastTok.q === 'howmany')), final: ei === eojeols.length - 1,
+            prevSub: !!lastTok && lastTok.pos === 'J' && lastTok.role === 'SUB' && !!prev2 && prev2.e === lastTok.e && (prev2.pos === 'N' || prev2.pos === 'UNK'),
+            prevBare: !!lastTok && (lastTok.pos === 'N' || lastTok.pos === 'UNK') && (!prev2 || prev2.e !== lastTok.e),
+            subFlies: (() => { const st = lastTok && lastTok.pos === 'J' ? prev2 : lastTok, c = st && st.cid ? L.concepts.get(st.cid) : null; return !!c && c.pos === 'N' && ((c.f.ani || 0) >= 0.3 || c.cat === 'vehicle'); })() });
+        }
       }
-      // "낮은 밝아": a one-syllable noun + 은/는 can look like an adnominal adjective (낮다 -> 낮은).  An adnominal must
-      // precede a noun; if the next eojeol is not nominal, read it as noun + topic particle.
-      if (segs.length === 1 && (segs[0].pos === 'A' || segs[0].pos === 'V') && segs[0].f && segs[0].f.a && /[은는]$/.test(w) && w.length === 2) {
-        const nx = eojeols[ei + 1], stem = w.slice(0, -1), nl = L.lookup(stem);
-        const nextNominal = nx && (() => { const sg = segment(nx, {}); return sg.length && ['N', 'UNK', 'PRON', 'NUM', 'Q'].includes(sg[0].pos); })();
-        if (!nextNominal && nl && nl.some(r => r.pos === 'N')) segs = [{ s: stem, pos: 'N', cid: nl.find(r => r.pos === 'N').cid, f: {}, cls: 'N' }, { s: w.slice(-1), pos: 'J', role: 'TOP', cls: 'J' }];
+      { const nx = eojeols[ei + 1];
+        // "두 개", "스무 살", "한 번": a native numeral right before a counter is a number, not a determiner or a pronoun
+        if (nx && L.NATIVE_NUM[w] != null && CNT_SURE.some(c => nx === c || (nx.startsWith(c) && (L.JOSA[nx.slice(c.length)] || L.COPULA[nx.slice(c.length)] != null)))) segs = [{ s: w, pos: 'NUM', num: L.NATIVE_NUM[w], cls: 'N' }];
+        // "화가 나": before a verb that needs a subject (나다), X+이/가 is read as noun + subject particle, not as another word (화가 = painter)
+        if (nx && w.length >= 2 && /[이가]$/.test(w) && (L.lookup(nx) || []).some(r => BOUND.has(r.cid))) {
+          const stem = w.slice(0, -1), nrec = (L.lookup(stem) || []).find(r => r.pos === 'N');
+          if (nrec && K.hasBatchim(stem) === (w.slice(-1) === '이')) segs = [{ s: stem, pos: 'N', cid: nrec.cid, f: {}, cls: 'N' }, { s: w.slice(-1), pos: 'J', role: 'SUB', cls: 'J' }];
+        }
+        // "날 수 있어": a dependent noun (수, 것, 때 …) must have a modifier before it, so 날 is 날다, not 나를
+        if (nx && !(segs.length === 1 && segs[0].f && segs[0].f.a) && !(segs[0].pos === 'PRON' && (/TOP/.test(segs[0].ref) || (segs[1] && segs[1].role === 'TOP')))) {
+          const dep = /^(것|거|때|적|줄|데|뿐)(이|가|은|는|을|를|도|만|에|에는|까지|마다|이야|야|이다|다)?$/.test(nx) || /^(게|걸|건|거야|거예요|겁니다)$/.test(nx) || (/^수(가|는|도|만)?$/.test(nx) && (L.lookup(eojeols[ei + 2] || '') || []).some(r => r.cid === '있다' || r.cid === '없다'));
+          if (dep) { const adn = (L.lookup(w) || []).find(r => (r.pos === 'V' || r.pos === 'A') && r.f && r.f.a); if (adn) segs = [{ s: w, pos: adn.pos, cid: adn.cid, f: adn.f || {}, cls: 'V' }]; }
+        } }
+      // "사과가 나는 좋아": 나는 / 난 / 날 after a subject is the verb 나다 only as a modifier, i.e. when a noun follows
+      if (segs.length === 1 && BOUND.has(segs[0].cid) && segs[0].f && segs[0].f.a && L.PRON[w.replace(/는$/, '')]) {
+        const nx = eojeols[ei + 1]; let nominal = false;
+        if (nx) { const keep = CTX, sg = segment(nx, {}); CTX = keep; nominal = sg.length && ['N', 'UNK', 'NUM'].includes(sg[0].pos); }
+        if (!nominal) segs = segment(w, { final: ei === eojeols.length - 1 });
       }
+      // Topic or modifier?  A noun + 은/는 can look like an adnominal predicate form (낮+은 / 낮다 -> 낮은, 물+은 / 묻다 -> 물은).
+      // A modifier needs a noun after it.  In the middle of a sentence that decides it; at the very start a topic is
+      // the usual reading, unless a dependent noun follows (하는 것, 먹은 뒤) or the next phrase is itself the topic.
+      if (/[은는]$/.test(w) && w.length >= 2 && segs.length <= 2) {
+        const stem = w.slice(0, -1), jo = w.slice(-1), nrec = (L.lookup(stem) || []).find(r => r.pos === 'N');
+        const adn = (L.lookup(w) || []).find(r => (r.pos === 'V' || r.pos === 'A') && r.f && r.f.a && !BOUND.has(r.cid));
+        const isAdn = segs.length === 1 && (segs[0].pos === 'A' || segs[0].pos === 'V') && !!segs[0].f && !!segs[0].f.a && !BOUND.has(segs[0].cid);
+        const isTop = segs.length === 2 && segs[0].pos === 'N' && segs[1].pos === 'J' && segs[1].role === 'TOP';
+        if (nrec && adn && (isAdn || isTop) && K.hasBatchim(stem) === (jo === '은')) {
+          const nx = eojeols[ei + 1]; let modifier = false;
+          if (nx) { const keep = CTX, sg = segment(nx, {}); CTX = keep; if (sg.length && ['N', 'UNK', 'PRON', 'NUM', 'Q'].includes(sg[0].pos)) modifier = ei > 0 ? true : (DEPN.has(sg[0].s) || sg.some(x => x.pos === 'J' && x.role === 'TOP')); }
+          if (modifier && !isAdn) segs = [{ s: w, pos: adn.pos, cid: adn.cid, f: adn.f || {}, cls: 'V' }];
+          else if (!modifier && !isTop) segs = [{ s: stem, pos: 'N', cid: nrec.cid, f: {}, cls: 'N' }, { s: jo, pos: 'J', role: 'TOP', cls: 'J' }];
+        }
+      }
+      // Object or modifier?  물+을 / 입+을 can look like a future adnominal (묻다 -> 물을, 입다 -> 입을): that reading needs a
+      // dependent noun right after it (물을 것, 입을 때); otherwise it is noun + object particle.
+      if (/을$/.test(w) && w.length >= 2 && segs.length === 1 && (segs[0].pos === 'A' || segs[0].pos === 'V') && segs[0].f && segs[0].f.a) {
+        const stem = w.slice(0, -1), nrec = (L.lookup(stem) || []).find(r => r.pos === 'N'), nx = eojeols[ei + 1];
+        const dep = nx && (/^(것|거|때|적|줄|데|뿐|수|사람|분)/.test(nx) || /^(게|걸|건|거야|거예요|겁니다)$/.test(nx));
+        if (nrec && K.hasBatchim(stem) && !dep) segs = [{ s: stem, pos: 'N', cid: nrec.cid, f: {}, cls: 'N' }, { s: '을', pos: 'J', role: 'OBJ', cls: 'J' }];
+      }
+      // an unknown reduplicated word with no particle is a sound-symbolic adverb (깡충깡충, 반짝반짝): no dictionary needed
+      if (segs.length === 1 && segs[0].pos === 'UNK' && ei < eojeols.length - 1 && w.length >= 4 && w.length % 2 === 0 && w.slice(0, w.length / 2) === w.slice(w.length / 2)) segs = [{ s: w, pos: 'ADV', adv: 'mimetic', cls: 'A' }];
       segs.forEach((s, k) => { s.e = ei; s.last = k === segs.length - 1; toks.push(s); });
     });
     return { toks, meta, eojeols };
@@ -1627,9 +2083,9 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
     const fr = { text, toks, meta, nps: [], pred: null, predTok: null, neg: false, tense: null, mood: null, aux: [], advs: [], intj: [], unknown: [], q: null, args: {}, labels: [], clauses: null };
     if (!toks.length) { fr.act = meta.laugh ? 'laugh' : meta.cry ? 'cry' : meta.q ? 'huh' : 'empty'; return fr; }
     // -- pass 1: build noun phrases and collect predicate tokens --
-    let i = 0, cur = null, pendingPoss = null, pendingMods = [], pendingDet = null, lastQAdn = null;
+    let i = 0, cur = null, pendingPoss = null, pendingMods = [], pendingModToks = [], pendingDet = null, lastQAdn = null;
     const closeNP = () => { if (cur) { if (!cur.role) cur.role = 'BARE'; fr.nps.push(cur); cur = null; } };
-    const newNP = (tok) => ({ head: null, text: '', role: null, q: null, num: null, cnt: null, poss: pendingPoss, mods: pendingMods, det: pendingDet, which: lastQAdn, unk: false, e: tok.e, toks: [] });
+    const newNP = (tok) => { const np = { head: null, text: '', role: null, q: null, num: null, cnt: null, poss: pendingPoss, mods: pendingMods, modToks: pendingModToks, det: pendingDet, which: lastQAdn, unk: false, e: tok.e, toks: [] }; pendingModToks = []; return np; };
     const preds = [];
     for (i = 0; i < toks.length; i++) {
       const t = toks[i];
@@ -1637,7 +2093,11 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
         // adnominal question words (무슨/어떤/어느/뭔) modify the next noun
         if (t.pos === 'Q' && (t.q === 'which' || t.q === 'what+ADN')) { closeNP(); lastQAdn = t.q; continue; }
         if (t.pos === 'Q' && t.q === 'howmany') { closeNP(); cur = newNP(t); cur.q = 'howmany'; cur.head = '?'; cur.text = t.s; pendingPoss = null; pendingMods = []; pendingDet = null; lastQAdn = null; continue; }
-        if (cur && cur.e !== t.e && cur.role === null && !(cur.q === 'howmany')) {
+        // "책상 위에", "집 앞에": a noun followed by a position noun is one place expression
+        if (cur && cur.e !== t.e && cur.role === null && t.pos === 'N' && !cur.pron && !cur.q && cur.num == null && cur.head && cur.toks.length && POSN.has(t.cid) && toks[i + 1] && toks[i + 1].e === t.e && toks[i + 1].pos === 'J') {
+          cur.base = cur.head; cur.head = cur.head + ' ' + t.cid; cur.text += ' ' + t.s; cur.compound = true; cur.toks.push(t); continue;
+        }
+        if (cur && cur.e !== t.e && cur.role === null && !(cur.q === 'howmany') && !(t.pos === 'CNT' && cur.num != null && !cur.cnt)) {
           // a bare noun followed by another noun in the next eojeol: possessor if pronoun (내 이름) or noun-noun (사과 색)
           const prevNP = cur; prevNP.role = 'BARE'; cur = null;
           if ((prevNP.pron && /^(내|네|제|니)$/.test(prevNP.text)) || (t.pos === 'N' && !prevNP.q && L.get(t.cid) && (L.get(t.cid).cat === 'attr' || ['이름', '색', '색깔', '맛', '나이', '크기', '모양', '수도', '취미', '직업', '기분', '냄새', '소리', '뜻', '의미', '생일', '고향', '친구', '가족', '엄마', '아빠', '집', '얼굴', '눈', '손', '목소리', '마음', '생각'].includes(t.cid)))) pendingPoss = prevNP; else fr.nps.push(prevNP);
@@ -1670,8 +2130,13 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
       } else if (t.pos === 'COP') {
         if (cur) { cur.role = 'PRED'; preds.push({ tok: t, np: cur, cop: true }); closeNP(); }
       } else if (t.pos === 'V' || t.pos === 'A') {
-        if (t.f && t.f.a && !t.last) { closeNP(); pendingMods = pendingMods.concat([t.cid]); continue; }          // adnominal modifier
-        if (t.f && t.f.a && t.last && toks[i + 1] && ['N', 'UNK', 'PRON'].includes(toks[i + 1].pos)) { closeNP(); pendingMods = pendingMods.concat([t.cid]); continue; }
+        // a dictionary form followed by a particle is being talked about, not used: "깡충거리다는 무슨 뜻이야?"
+        if (t.f && t.f.dict && toks[i + 1] && toks[i + 1].pos === 'J' && toks[i + 1].e === t.e) { closeNP(); cur = newNP(t); cur.head = t.cid; cur.text = t.s; cur.mention = true; cur.toks.push(t); pendingPoss = null; pendingMods = []; pendingDet = null; lastQAdn = null; continue; }
+        if (t.f && t.f.a && (!t.last || (toks[i + 1] && ['N', 'UNK', 'PRON'].includes(toks[i + 1].pos)))) {            // adnominal modifier
+          let mt = t;
+          if (t.cid === '하다' && cur && cur.e === t.e && cur.toks.length && !cur.pron && !cur.q && cur.head) { mt = Object.assign({}, t, { cid: cur.head + '하다', lightNoun: cur.head }); cur = null; } else closeNP();   // 공부+하는 -> 공부하다
+          pendingMods = pendingMods.concat([mt.cid]); pendingModToks = pendingModToks.concat([mt]); continue;
+        }
         // noun + 하다-type light verb inside one eojeol: "공부해", "산책했어"
         if (cur && cur.e === t.e && t.cid === '하다' && cur.q) { cur.role = 'OBJ'; closeNP(); preds.push({ tok: t, cop: false }); continue; }
         if (lastQAdn) { fr.q = { type: 'what', role: 'OBJ', np: null }; lastQAdn = null; }
@@ -1687,7 +2152,7 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
     // a sentence-final bare noun that is also a predicate form is read as the predicate ("바나나는 노래" -> 노랗다)
     if (!preds.length && fr.nps.length >= 2) {
       const lastNP = fr.nps[fr.nps.length - 1];
-      if (lastNP.role === 'BARE' && lastNP.toks.length === 1 && lastNP.toks[0].pos === 'N') { const alt = (L.lookup(lastNP.toks[0].s) || []).find(r => r.pos === 'A' || r.pos === 'V'); if (alt) { fr.nps.pop(); preds.push({ tok: { s: lastNP.toks[0].s, pos: alt.pos, cid: alt.cid, f: alt.f || {}, e: lastNP.e, last: true }, cop: false }); } }
+      if (lastNP.role === 'BARE' && lastNP.toks.length === 1 && lastNP.toks[0].pos === 'N') { const alt = (L.lookup(lastNP.toks[0].s) || []).find(r => (r.pos === 'A' || r.pos === 'V') && !(r.f && r.f.a) && !BOUND.has(r.cid)); if (alt) { fr.nps.pop(); preds.push({ tok: { s: lastNP.toks[0].s, pos: alt.pos, cid: alt.cid, f: alt.f || {}, e: lastNP.e, last: true }, cop: false }); } }
     }
     if (pendingPoss && !fr.nps.includes(pendingPoss)) { pendingPoss.role = pendingPoss.role || 'BARE'; fr.nps.push(pendingPoss); }
     // -- pass 2: main predicate = last predicate; fold auxiliaries --
@@ -1712,6 +2177,28 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
       fr.want = aux.some(a => a.kind === 'want'); fr.request = aux.some(a => a.kind === 'please' || a.kind === 'try'); fr.negImp = aux.some(a => a.kind === 'neg' && a.f.m === 'i') || (preds[preds.length - 1].tok.cid === '말다');
       // earlier clause joined by a connective: keep its predicate for the mind to use
       if (k > 0) { fr.prevPreds = preds.slice(0, k).map(p => ({ cid: p.cop ? '이다' : p.tok.cid, f: p.tok.f || {}, np: p.np || null })); }
+    }
+    // -- "날 수 있어 / 없어": verb + ㄹ 수 있다 is the verb itself with a "can" modality --
+    if ((fr.pred === '있다' || fr.pred === '없다') && !fr.cop) {
+      const k = fr.nps.findIndex(n => n.head === '수' && n.modToks && n.modToks.length && n.modToks[n.modToks.length - 1].f && n.modToks[n.modToks.length - 1].f.t === 'f');
+      if (k >= 0) { const vt = fr.nps[k].modToks[fr.nps[k].modToks.length - 1]; fr.can = true; if (fr.pred === '없다') fr.neg = !fr.neg; fr.pred = vt.cid; fr.lightNoun = vt.lightNoun || null; fr.nps.splice(k, 1); }
+    }
+    // -- "화가 나", "생각이 나": subject + 나다 that the lexicon knows as one verb (화나다, 생각나다) --
+    if (fr.pred && BOUND.has(fr.pred)) {
+      const k = fr.nps.findIndex(n => (n.role === 'SUB' || n.role === 'BARE') && n.head && L.concepts.has(n.head + fr.pred));
+      if (k >= 0) { fr.pred = fr.nps[k].head + fr.pred; fr.unknown = fr.unknown.filter(u => u !== fr.nps[k].head); fr.nps.splice(k, 1); }
+    }
+    // -- homographs told apart by their arguments: 꽃이 폈어 (피다) / 이불을 폈어 (펴다), 길을 걸어 (걷다) / 옷을 걸어 (걸다) --
+    if (fr.predTok && !fr.cop && SEL[fr.pred] && fr.predTok.cid === fr.pred) {
+      const alts = (L.lookup(fr.predTok.s) || []).filter(r => (r.pos === 'V' || r.pos === 'A') && r.cid !== fr.pred && SEL[r.cid]);
+      if (alts.length) {
+        const has = (...roles) => fr.nps.find(n => roles.includes(n.role)), O = has('OBJ'), S1 = has('SUB', 'TOP', 'TOPX');
+        const oc = O ? L.concepts.get(O.head) : null, sc = S1 ? L.concepts.get(S1.head) : null;
+        const ctx = { obj: !!O, objAud: !!oc && ((oc.f.aud || 0) >= 0.5 || (oc.f.lng || 0) >= 0.5), objSpa: !!oc && (oc.f.spa || 0) >= 0.5, subjAni: !!sc && (sc.f.ani || 0) >= 0.5, dat: !!has('DAT', 'QUOTE', 'ABOUT'), loc: !!has('LOC', 'DIR') };
+        let best = { cid: fr.pred, f: fr.predTok.f, sc: SEL[fr.pred](ctx) };
+        for (const r of alts) { const v = SEL[r.cid](ctx); if (v > best.sc) best = { cid: r.cid, f: r.f || {}, sc: v }; }
+        if (best.cid !== fr.pred) { fr.pred = best.cid; fr.predTok = Object.assign({}, fr.predTok, { cid: best.cid }); }
+      }
     }
     // -- arguments by role --
     for (const np of fr.nps) { if (np.q) fr.q = fr.q || { type: np.q, role: np.role, np }; (fr.args[np.role] = fr.args[np.role] || []).push(np); }
@@ -1945,7 +2432,12 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
     if (c && (c.pos === 'A' || c.pos === 'V') && c.stem != null) return GUNA ? (c.pos === 'V' ? K.nEnd(c.stem, '는구나') : c.stem + '구나') : K.inf(c.stem, c.cls);
     return cop(noun(cid));
   }
-  const LOCV = new Set(['살다', '가다', '오다', '일하다', '자다', '놀다', '위치', '태어나다', '숨다', '앉다', '서다']);
+  // verbs whose place argument is their main complement: "학교에 다녀", "바다에 살아"
+  const LOCV = new Set(['살다', '가다', '오다', '일하다', '자다', '놀다', '위치', '태어나다', '숨다', '앉다', '서다', '다니다', '다녀오다', '들어가다', '들어오다', '나가다', '나오다', '올라가다', '올라오다', '내려가다', '내려오다',
+    '돌아가다', '돌아오다', '도착하다', '머물다', '지내다', '걸어가다', '뛰어가다', '달려가다', '날아가다', '날아오다', '기어가다', '눕다', '쉬다', '묵다', '모이다', '가라앉다', '떨어지다', '빠지다', '계시다', '살아가다',
+    '헤엄치다', '수영하다', '공부하다', '운동하다', '산책하다', '뛰어놀다', '여행하다', '캠핑하다', '낚시하다']);
+  // of those, the ones that name an activity take 에서 (바다에서 수영해), the rest 에 (학교에 다녀)
+  const ACTV = new Set(['일하다', '놀다', '태어나다', '쉬다', '묵다', '헤엄치다', '수영하다', '공부하다', '운동하다', '산책하다', '뛰어놀다', '여행하다', '캠핑하다', '낚시하다']);
   // verbalise a stored fact (s, r, o)
   function fact(s, r, o, opt) {
     opt = opt || {}; let neg = false; if (r[0] === '¬') { neg = true; r = r.slice(1); }
@@ -1955,22 +2447,33 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
   function fact0(s, r, o, opt, neg, rc) {
     const no = PAST ? '아니었어' : GUNA ? '아니구나' : '아니야', has = PAST ? '있었어' : GUNA ? '있구나' : '있어', hasnt = PAST ? '없었어' : GUNA ? '없구나' : '없어';
     if (r === '이다') return neg ? top(s) + ' ' + K.withJosa(noun(o), '이/가') + ' ' + no : top(s) + ' ' + cop(noun(o));
+    if ((r === '뜻' || r === '의미') && L.get(s) && L.get(s).stem != null) return '"' + s + '"' + (K.hasBatchim(s) ? '은' : '는') + ' "' + o + '"' + (K.hasBatchim(o) ? '과' : '와') + ' 비슷한 ' + (neg ? '말이 ' + no : cop('말'));   // a word explained by another word
+    if (opt.can && (r === '행동' || (rc && rc.pos === 'V' && rc.stem != null))) {      // ability: 날 수 있어 / 없어
+      const vc = r === '행동' ? L.get(o) : rc;
+      if (vc && vc.stem != null) return top(s) + ' ' + (r === '행동' ? '' : obj(o) + ' ') + K.jongEnd(vc.stem, vc.cls, 'ㄹ', '') + ' 수 ' + (neg ? hasnt : has);
+    }
     if (r === '행동') return top(s) + ' ' + pred(o, { neg });
     if (r === '위치') return top(s) + ' ' + noun(o) + '에 ' + (neg ? hasnt : has);
     if (r === '있다') return top(s) + ' ' + K.withJosa(noun(o), '이/가') + ' ' + (neg ? hasnt : has);
     if (rc && (rc.pos === 'V' || rc.pos === 'A') && rc.stem != null) {
-      if (LOCV.has(r)) return top(s) + ' ' + noun(o) + '에 ' + pred(r, { neg });
+      if (LOCV.has(r)) return top(s) + ' ' + noun(o) + (ACTV.has(r) ? '에서 ' : '에 ') + pred(r, { neg });
       return top(s) + ' ' + obj(o) + ' ' + pred(r, { neg });
     }
     // attribute relations (색, 맛, 온도, 성질 …) and possessive relations (이름, 나이, 수도 …)
     const oc = L.get(o), isQuality = oc && (oc.pos === 'A' || oc.pos === 'V' || oc.adjStem || oc.cat === 'color');
-    if (isQuality && !opt.possessive) { if (neg) return top(s) + ' 안 ' + valuePred(o); return top(s) + ' ' + valuePred(o); }
+    // the aspect is named unless the predicate already implies it: 사과는 빨개 / 코끼리는 코가 길어 / 사과는 맛이 좋아
+    const own = isQuality && (r === '성질' || (oc.attr === r && r !== '냄새') || (r === '색' && (oc.cat === 'color' || !!oc.adjStem)));
+    if (isQuality && !(opt.possessive && own)) {
+      if (neg && !oc.adjStem && !((oc.pos === 'A' || oc.pos === 'V') && oc.stem != null)) return top(s) + ' ' + K.withJosa(noun(o), '이/가') + ' ' + no;   // 하늘은 초록색이 아니야
+      return top(s) + ' ' + (own ? '' : K.withJosa(noun(r), '이/가') + ' ') + (neg ? '안 ' : '') + valuePred(o);
+    }
     if (r === '성질' || r === '평가' || r === '기분') return top(s) + ' ' + (neg ? '안 ' : '') + valuePred(o);
     return gen(s) + ' ' + K.withJosa(r, '은/는') + ' ' + (neg ? K.withJosa(noun(o), '이/가') + ' ' + no : cop(noun(o)));
   }
   // short answer for a queried slot
-  function answer(s, r, o, slot) {
+  function answer(s, r, o, slot, opt) {
     if (slot === 'o') { const rr = r[0] === '¬' ? r.slice(1) : r; const rc = L.get(rr); const oc = L.get(o);
+      if (opt && opt.can && rr === '행동' && oc && oc.pos === 'V' && oc.stem != null) return K.jongEnd(oc.stem, oc.cls, 'ㄹ', '') + ' 수 있어';
       if (oc && (oc.pos === 'A' || oc.pos === 'V' || oc.adjStem) && !(rc && (rc.pos === 'V') && rr !== '행동')) return valuePred(o);
       return cop(noun(o)); }
     return cop(noun(s));
@@ -2049,7 +2552,7 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
   const SELF = '@self', USER = '@user';
   const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
   const PSYCH = { 좋다: '좋아하다', 싫다: '싫어하다', 무섭다: '무서워하다', 필요하다: '필요하다', 궁금하다: '궁금하다' };
-  const ATTRN = new Set(['색', '색깔', '맛', '냄새', '모양', '크기', '나이', '온도', '무게', '길이', '높이', '속도', '거리', '취미', '성별', '키', '값', '이름', '수도', '직업', '기분', '소리', '뜻', '의미', '생일', '고향', '종류', '성격', '촉감', '밝기', '힘', '평가', '성질']);
+  const ATTRN = new Set(['색', '색깔', '맛', '냄새', '모양', '크기', '나이', '온도', '무게', '길이', '높이', '속도', '거리', '취미', '성별', '키', '값', '이름', '수도', '직업', '기분', '소리', '뜻', '의미', '생일', '고향', '종류', '성격', '촉감', '밝기', '힘', '평가', '성질', '상태', '날씨', '깊이', '굵기', '두께', '가격', '난이도']);
   const SINGLE = new Set(['이름', '나이', '수도', '생일', '고향', '성별', '키', '직업']);
   const INTRO = new Set(['졸리다', '피곤하다', '무섭다', '불안하다', '행복하다', '기쁘다', '슬프다', '우울하다', '화나다', '아프다', '배고프다', '목마르다', '심심하다', '괜찮다', '외롭다', '궁금하다', '춥다', '덥다', '즐겁다', '신나다', '편하다', '힘들다', '지루하다', '놀라다', '배부르다', '부끄럽다', '불편하다']);
   const PRAISE_PRED = new Set(['똑똑하다', '착하다', '귀엽다', '멋있다', '멋지다', '대단하다', '훌륭하다', '예쁘다', '좋다', '친절하다', '소중하다', '재미있다', '재밌다', '신기하다', '놀랍다', '아름답다', '강하다', '사랑하다', '좋아하다', '칭찬하다', '믿다', '고맙다', '감사하다']);
@@ -2185,6 +2688,7 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
       if (SINGLE.has(base) && r[0] !== '¬') { const old = this.recall({ s, r }, 2).filter(x => x.o !== o); for (const x of old) { this.mem.weaken(x.s, x.r, x.o, 0.2); tr.replaced = x.o; } }
       // a statement and its negation cannot both stand
       const opp = r[0] === '¬' ? base : '¬' + r; if (this.mem.facts.has(this.mem.key(s, opp, o))) { this.mem.weaken(s, opp, o, 0.15); tr.revised = true; }
+      if (r === '이다' && this.lexParent(s) === o) { tr.known = true; tr.lex = true; tr.op = 'known'; this.drive('temporalpole', 0.8); return tr; }   // already part of the word's meaning
       const known = this.mem.facts.get(this.mem.key(s, r, o));
       tr.known = !!(known && (known.c >= 0.75 || known.h >= 0.75));
       this.mem.store(s, r, o, { hip: h >= 0.3 ? h : 0, ctx: 0.18 * clamp(this.fn().atl + 0.2, 0, 1), emo: emo || 0 });
@@ -2192,9 +2696,32 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
       this.drive('hippocampus', 1.2); this.drive('entorhinal', 0.8); this.drive('temporalpole', 0.5);
       return tr;
     }
+    // Category knowledge that comes with the word itself (참새 is a 새): part of the mental lexicon, held in the
+    // anterior and middle temporal lobe and not dependent on the hippocampus (semantic memory: Patterson et al. 2007).
+    // Words taught during a conversation do not have it; their facts go through the hippocampal store like any other.
+    lexParent(s) {
+      const c = L.concepts.get(s); if (!c || c.pos !== 'N' || c.learned || !c.parent || !L.concepts.has(c.parent)) return null;
+      const f = this.fn(); if (f.atl * (0.4 + 0.6 * f.lexicon) < 0.35) return null;
+      if (this.mem.facts.has(this.mem.key(s, '¬이다', c.parent))) return null;      // the user has corrected it
+      return c.parent;
+    }
+    lexFacts(cue, max) {
+      const out = []; if (cue.r != null && cue.r !== '이다') return out;
+      if (cue.s != null) { const p = this.lexParent(cue.s); if (p && (cue.o == null || cue.o === p)) out.push({ s: cue.s, r: '이다', o: p, conf: 0.95, via: 'lexicon' }); }
+      else if (cue.o != null && cue.r === '이다') {
+        const kids = L.kidsOf(cue.o); if (!kids.length) return out;
+        const f = this.fn(); if (f.atl * (0.4 + 0.6 * f.lexicon) < 0.35) return out;
+        const pick = kids.slice(); for (let i = pick.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); const t = pick[i]; pick[i] = pick[j]; pick[j] = t; }
+        for (const k of pick) { if (out.length >= max) break; if (!this.mem.facts.has(this.mem.key(k, '¬이다', cue.o))) out.push({ s: k, r: '이다', o: cue.o, conf: 0.95, via: 'lexicon' }); }
+      }
+      return out;
+    }
     recall(cue, max) {
       this.tuneMemory();
-      const res = this.mem.query(cue, { max: max || 3 }), f = this.fn();
+      max = max || 3;
+      const lex = this.lexFacts(cue, max), f = this.fn();
+      let res = this.mem.query(cue, { max });
+      if (lex.length) { res = lex.concat(res.filter(x => !lex.some(y => y.s === x.s && y.r === x.r && y.o === x.o))).slice(0, Math.max(max, lex.length)); this.drive('temporalpole', 0.9); this.drive('L_middletemporal', 0.6); }
       // working memory (dorsolateral prefrontal): the last few statements stay available for ~30 s without the hippocampus
       if (f.dlpfc > 0.4) for (const w of this.wm.items) { if (this.core.t - w.t > 30) continue; if ((cue.s == null || cue.s === w.s) && (cue.r == null || cue.r === w.r) && (cue.o == null || cue.o === w.o) && !res.some(x => x.s === w.s && x.r === w.r && x.o === w.o)) res.push({ s: w.s, r: w.r, o: w.o, conf: 0.9, via: 'working memory' }); }
       if (res.length) { this.drive('hippocampus', 0.9 * f.hippo); this.drive('temporalpole', 0.8); this.drive('posteriorcingulate', 0.5); this.drive('precuneus', 0.4); }
@@ -2236,6 +2763,7 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
   const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
   const first = (fr, ...roles) => { for (const r of roles) if (fr.args[r] && fr.args[r].length) return fr.args[r][0]; return null; };
   const NATIVE = ['하나', '둘', '셋', '넷', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
+  const MOODN = new Set(['기분', '느낌', '마음', '컨디션']);
 
   // referent of a noun phrase -> concept id (learning unknown words on the way)
   M.resolve = function (np) {
@@ -2244,6 +2772,7 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
     if (np.head === 'THIS' || np.head === 'THAT') return this.wm.topic;
     if (np.head === '?' || np.q) return null;
     if (np.num != null && !np.unk) return String(np.num) + (np.cnt || '');
+    if (np.compound && !L.concepts.has(np.head)) { const b = L.concepts.get(np.base); const c = L.learn(np.head, 'N', Object.assign({}, b ? b.f : {}, { spa: 0.9 })); c.parent = '위치'; c.compound = true; return np.head; }
     if (np.unk && !L.get(np.head)) { L.learn(np.head, 'N', {}); this._newWords.push(np.head); }
     return np.head;
   };
@@ -2281,11 +2810,18 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
         else if (X && S2 && X !== S2) add(this.resolve(X), '있다', this.resolve(S2), neg);
         else if (X && B && X !== B) add(this.resolve(X), '있다', this.resolve(B), neg);
         else if (!X && S2 && B) add(this.resolve(B), '있다', this.resolve(S2), neg);
+      } else if (PSYCH[fr.pred] && S2 && MOODN.has(S2.head) && (!T || T.head === 'USER' || T.head === 'SELF')) {
+        add(T && T.head === 'SELF' ? SELF : USER, '기분', fr.pred, fr.neg);       // "나는 기분이 좋아"
+      } else if (PSYCH[fr.pred] && T && S2 && T !== S2 && !S2.q && !T.q && !this.animate(T)) {
+        add(this.resolve(T), this.resolve(S2), fr.pred, fr.neg);                 // "사과는 맛이 좋아": a property of the apple, not a liking
       } else if (PSYCH[fr.pred]) {
         const exp = T || (B && S2 ? B : null), th = S2 || (exp !== B ? B : null) || first(fr, 'OBJ');
         if (exp && th && exp !== th) add(this.resolve(exp), PSYCH[fr.pred], this.resolve(th), fr.neg);
         else if (!exp && th) add(USER, PSYCH[fr.pred], this.resolve(th), fr.neg);
         else if (exp) adjProp(this.resolve(exp), fr.pred, fr.neg);
+      } else if (T && S2 && T !== S2 && !S2.q && !T.q && !S2.poss) {
+        // double-subject sentence: "코끼리는 코가 길어", "사과는 맛이 좋아" -> the second noun names the part or aspect
+        const part = this.resolve(S2); add(this.resolve(T), part === '색깔' ? '색' : part, pc.value || fr.pred, fr.neg);
       } else {
         const X = T || S2 || B; const s = X ? this.resolve(X) : USER;
         if (X && X.poss) add(this.resolve(X.poss), X.head, pc.value || fr.pred, fr.neg); else adjProp(s, fr.pred, fr.neg);
@@ -2300,7 +2836,12 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
       } else {
         const s = X ? this.resolve(X) : USER, O = OBJ || bares[0] || null;
         const rel = fr.want ? '원하다' : fr.pred;
-        if (O) add(s, rel, this.resolve(O), fr.neg);
+        const T2 = first(fr, 'TOP', 'TOPX'), S2 = first(fr, 'SUB');
+        if (!O && !LOC && T2 && S2 && T2 !== S2 && !S2.q && !T2.q && !fr.want) {
+          if (S2.pron) add(this.resolve(S2), rel, this.resolve(T2), fr.neg);       // "사과는 내가 먹었어": the topic is the object
+          else add(this.resolve(T2), this.resolve(S2), fr.pred, fr.neg);           // "두리안은 냄새가 나", "코끼리는 코가 움직여"
+        }
+        else if (O) add(s, rel, this.resolve(O), fr.neg);
         else if (LOC && Sp.LOCV.has(fr.pred)) add(s, fr.pred, this.resolve(LOC), fr.neg);
         else if (LOC && fr.pred === '있다') add(s, '위치', this.resolve(LOC), fr.neg);
         else if (fr.want) add(s, '원하다', fr.pred, fr.neg);
@@ -2321,7 +2862,14 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
   };
 
   // ---- small generators ----------------------------------------------------------------------
-  M.sayFact = function (f, opt) { return Sp.fact(f.s, f.r, f.o, opt); };
+  M.fact = function (s, r, o, opt) { return Sp.fact(s, r, o, this._can ? Object.assign({ can: true }, opt || {}) : opt); };
+  M.sayFact = function (f, opt) { return this.fact(f.s, f.r, f.o, opt); };
+  M.ans = function (s, r, o, slot) { return Sp.answer(s, r, o, slot, this._can ? { can: true } : null); };
+  // can this referent have likes and feelings?  (decides "X는 Y가 좋아": a liking, or a property of X)
+  M.animate = function (np) {
+    if (!np) return false; if (np.pron) return true; const c = L.concepts.get(np.head); if (!c) return false;
+    return ['person', 'family', 'job', 'animal', 'bird', 'fish', 'insect', 'being'].includes(c.cat) || (c.f.soc || 0) >= 0.6 || (c.f.ani || 0) >= 0.6 || this.userName() === np.head || this.myName() === np.head;
+  };
   M.describe = function (cid, max) {
     const res = this.recall({ s: cid }, max || 3), parts = res.map(f => this.sayFact(f));
     return { res, text: parts.join('. ') };
@@ -2382,12 +2930,52 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
     return { ans: null, chain: [] };
   };
 
+  // ---- a word the lexicon does not have, in predicate position ------------------------------------
+  // Its dictionary form is recovered by running the conjugation rules backwards (Lex.guessPred); nothing is looked up.
+  const CLSNAME = { b: 'ㅂ 불규칙', bo: 'ㅂ 불규칙', d: 'ㄷ 불규칙', s: 'ㅅ 불규칙', h: 'ㅎ 불규칙', reu: '르 불규칙' };
+  M.guessNewPred = function (fr) {
+    const toks = fr.toks; if (!toks.length) return null;
+    const e = toks[toks.length - 1].e, last = toks.filter(t => t.e === e);
+    const hasObj = fr.nps.some(n => n.role === 'OBJ' && n.e !== e), degree = fr.advs.some(a => ['very', 'really', 'little', 'much', 'more', 'most', 'quite'].includes(a));
+    // (1) unknown root + 하다: "말랑해", "뒤척뒤척해"
+    if (fr.pred && fr.predTok && fr.predTok.lightNoun && fr.pred.endsWith('하다') && !L.get(fr.pred) && fr.predTok.e === e) {
+      const base = fr.predTok.lightNoun; if (/^[가-힣]{1,6}$/.test(base) && !L.concepts.has(base)) return { lemma: fr.pred, cls: '', pos: hasObj ? 'V' : 'A' };
+      return null;
+    }
+    // (2) the whole last word is unknown
+    if (fr.pred || last.length > 2 || last[0].pos !== 'UNK') return null;
+    if (last.length === 2 && !(last[1].pos === 'J' && last[1].role === 'POL')) return null;
+    const args = fr.nps.filter(n => n.e !== e && !n.q); if (!args.length) return null;                 // a predicate needs something to be about
+    if (args.some(n => n.head === '이름' || n.head === 'THIS' || n.head === 'THAT')) return null;          // "이건 타워", "내 이름은 다해": a noun is being given
+    const w = last[0].s, plainEnd = f => !f.tag && !f.m && !f.c && !f.n && !f.a && !f.dict;            // statements only: 해체, past, future, -ㄴ다, -ㅂ니다
+    const all = L.guessPred(w).filter(g => plainEnd(g.f)); if (all.some(g => L.concepts.has(g.lemma))) return null;   // a form of a word it already has
+    const cands = all.filter(g => g.stem !== w || hasObj);
+    if (!cands.length) return null;
+    // 키워 / 귀여워: X우다 (a verb) or Xㅂ다 (an adjective)?  An object decides.
+    const b = cands.find(g => g.cls === 'b' || g.cls === 'bo'), u = cands.find(g => g.cls === '' && /우$/.test(g.stem));
+    const g = b && u ? (hasObj ? u : b) : cands[0];
+    const adj = !hasObj && (g.cls === 'b' || g.cls === 'bo' || g.cls === 'h' || degree || (g.lemma.endsWith('하다') && !L.concepts.has(g.lemma.slice(0, -2))));   // 귀여워, 동그래, 쫀득해
+    return { lemma: g.lemma, cls: g.cls, pos: adj ? 'A' : 'V' };
+  };
+  // "X다는 Y다와 비슷한 말이야" / "X다는 Y다는 뜻이야": a new predicate defined through one that is known
+  M.definePred = function (x, y) {
+    const yc = L.concepts.get(y); if (!yc || yc.stem == null) return null;
+    let xc = L.concepts.get(x);
+    if (!xc) {
+      const stem = x.slice(0, -1), lastSyl = stem[stem.length - 1], d = K.dec(lastSyl), jong = K.JONG[d[2]];
+      const cls = stem.endsWith('르') && stem.length > 1 ? 'reu' : yc.pos === 'A' && jong === 'ㅂ' ? 'b' : yc.pos === 'A' && jong === 'ㅎ' && /[ㅏㅓㅑㅕ]/.test(K.JUNG[d[1]]) && stem.length > 1 ? 'h' : '';
+      xc = L.learnPred(x, yc.pos, cls, {}, null);
+    }
+    if (xc.learned) { Object.assign(xc.f, yc.f); xc._pat = null; xc.val = yc.val; xc.aro = yc.aro; if (yc.attr && !xc.attr) xc.attr = yc.attr; }
+    return xc;
+  };
+
   // ---- the central interpreter: frame -> plan {say, trace} --------------------------------------
   M.understand = function (fr) {
     const tr = { ops: [], steps: [] }, plan = { say: null, trace: tr };
     const say = t => { plan.say = plan.say ? plan.say + ' ' + t : t; return plan; };
     const sys = this.sys, aff = this.readAffect(), f = this.fn();
-    this._newWords = [];
+    this._newWords = []; this._can = !!fr.can;
     const text = fr.text;
     // --- "what can you do?": self-knowledge, reported from the medial prefrontal self model ---
     { const sn = fr.nps.find(n => n.role === 'TOP' || n.role === 'SUBJ');
@@ -2401,20 +2989,54 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
         return say(this.thought ? this.thought + '. 그런 생각을 하고 있었어.' : '아무 생각 없었어. 그냥 쉬고 있었어.'), plan;
       } }
     // --- arithmetic (exact for memorised single-digit facts, approximate otherwise: Dehaene's triple-code model) ---
-    const am = text.match(/(\d+)\s*(더하기|\+|빼기|-|곱하기|x|X|\*|×)\s*(\d+)/);
+    const NW = '(\\d+|[영공일이삼사오육칠팔구십백천]+|하나|둘|셋|넷|다섯|여섯|일곱|여덟|아홉|열)';
+    const am0 = text.match(new RegExp(NW + '\\s*(?:에서|에)?\\s*(더하기|\\+|빼기|-|곱하기|x|X|\\*|×|나누기|÷|/)\\s*' + NW));
+    const numOf = w => { if (/^\d+$/.test(w)) return +w; const nat = NATIVE.indexOf(w); if (nat >= 0) return nat + 1; let total = 0, cur = 0; for (const ch of w) { const d = '영공일이삼사오육칠팔구'.indexOf(ch); if (d >= 0) cur = d === 0 || d === 1 ? 0 : d - 1; else if (ch === '십') { total += (cur || 1) * 10; cur = 0; } else if (ch === '백') { total += (cur || 1) * 100; cur = 0; } else if (ch === '천') { total += (cur || 1) * 1000; cur = 0; } } return total + cur; };
+    const am = am0 && [am0[0], numOf(am0[1]), am0[2], numOf(am0[3])];
+    if (am && /나누기|÷|\//.test(am[2]) && am[3] === 0) { this.drive('inferiorparietal', 1.0); return say('0으로는 나눌 수 없어.'), plan; }
     if (am) {
-      const a = +am[1], b = +am[3], op = am[2]; let v = /더하기|\+/.test(op) ? a + b : /빼기|-/.test(op) ? a - b : a * b;
+      const a = +am[1], b = +am[3], op = am[2]; let v = /더하기|\+/.test(op) ? a + b : /빼기|-/.test(op) ? a - b : /나누기|÷|\//.test(op) ? Math.round(a / b * 10) / 10 : a * b;
       this.drive('inferiorparietal', 1.2); this.drive('superiorparietal', 1.0); this.drive('L_supramarginal', 0.6);
       const ips = this.integ('inferiorparietal') * this.integ('superiorparietal');
-      if (a <= 9 && b <= 9 && ips > 0.5) return say(v + '.'), tr.steps.push('두정엽(IPS)·언어 기억: 암기된 연산 인출'), plan;
+      const small = /곱하기|x|X|\*|×/.test(op) ? a <= 9 && b <= 9 : /나누기|÷|\//.test(op) ? b <= 9 && a <= 81 && a % b === 0 : a <= 20 && b <= 20;   // facts a child knows by heart
+      if (small && ips > 0.5) return say(v + '.'), tr.steps.push('두정엽(IPS)·언어 기억: 암기된 연산 인출'), plan;
       const est = Math.round(v * (1 + 0.12 * (this.rng() + this.rng() - 1) / Math.max(0.3, ips)));
       tr.steps.push('두정엽(IPS): 근사 수 감각'); return say('대략 ' + est + '쯤? 큰 수는 어림으로만 돼.'), plan;
+    }
+    // --- "X다는 Y다와 비슷한 말이야", "X다는 Y다는 뜻이야": a predicate explained through another one ---
+    { const dm = text.replace(/["'“”‘’]/g, '').match(/^\s*([가-힣]{1,7}다)(?:는|란|라는 말은|라는 건)\s+([가-힣]{1,7}다)(?:(?:와|랑|하고|과)\s*(?:같은|비슷한|똑같은)\s*(?:뜻|말|의미)|(?:는|란|라는)\s*(?:뜻|말|의미))/);
+      if (dm && dm[1] !== dm[2] && f.lexicon > 0.3) {
+        const yc = L.concepts.get(dm[2]), had = L.concepts.has(dm[1]);
+        if (yc && yc.stem != null) {
+          const xc = this.definePred(dm[1], dm[2]); if (this.expect && this.expect.type === 'meaning') this.expect = null;
+          if (xc) { tr.ops.push(this.learn(dm[1], '뜻', dm[2])); this.appraise('novel', 0.6); this.drive('L_middletemporal', 0.9); this.drive('L_parstriangularis', 0.7);
+            tr.steps.push('좌측 중측두이랑·하전두이랑: 아는 낱말에 기대어 새 낱말의 뜻을 등록 (' + (xc.pos === 'A' ? '형용사' : '동사') + (xc.cls ? ', ' + CLSNAME[xc.cls] : '') + ')');
+            return say('"' + dm[1] + '"' + (K.hasBatchim(dm[1]) ? '은' : '는') + ' "' + dm[2] + '"' + (K.hasBatchim(dm[2]) ? '과' : '와') + ' 비슷한 말이구나. ' + (had ? '알았어.' : '새로 배웠어.')), plan; }
+        }
+      } }
+    // --- a verb or adjective heard for the first time: recover the dictionary form, register it, then read the sentence again ---
+    if (!fr._retry && f.lexicon > 0.3 && !(this.expect && this.expect.type === 'name' && this.core.t < this.expect.until)) {
+      const g = this.guessNewPred(fr);
+      if (g) {
+        L.learnPred(g.lemma, g.pos, g.cls, {}, null); this.appraise('novel', 0.8);
+        this.drive('L_parsopercularis', 1.0); this.drive('L_middletemporal', 0.8); this.drive('hippocampus', 0.6);
+        const fr2 = NS.Parse.parse(fr.heard || fr.text); fr2.text = fr.text; fr2.heard = fr.heard; fr2._retry = true;
+        const keep = this.expect; this.expect = null;
+        const p2 = this.understand(fr2), newW = this._newWords.slice();
+        p2.trace.steps.unshift('브로카 영역: 활용 규칙을 거꾸로 적용 → 기본형 "' + g.lemma + '" (' + (g.pos === 'A' ? '형용사' : '동사') + (g.cls ? ', ' + CLSNAME[g.cls] : '') + ')을 새 낱말로 등록');
+        p2.trace.ops.unshift({ op: 'word', word: g.lemma, pos: g.pos });
+        p2.say = '"' + g.lemma + '"… 처음 듣는 말이야. ' + (p2.say || '');
+        if (!this.expect) { this.expect = { type: 'meaning', word: g.lemma, until: this.core.t + 60 }; p2.say += ' 그런데 "' + g.lemma + '"' + (K.hasBatchim(g.lemma) ? '은' : '는') + ' 무슨 뜻이야?'; }
+        else if (!this.expect && keep) this.expect = keep;
+        this._newWords = newW;
+        return p2;
+      }
     }
     // --- nothing intelligible ---
     if (fr.act === 'laugh') { this.appraise('reward', 0.3, text); return say(aff.val > -0.2 ? this.pick(['ㅎㅎ', '히히', 'ㅎㅎ 뭐가 웃겨?']) : '…왜 웃어?'), plan; }
     if (fr.act === 'cry') { this.drive('insula', 0.8); return say(this.pick(['왜 울어? 괜찮아?', '무슨 일 있어?'])), plan; }
     if (fr.act === 'huh' || fr.act === 'empty') return say(this.pick(['응?', '뭐라고?'])), plan;
-    const nNP = fr.nps.length, pc = L.get(fr.pred), S = subjectNP(fr, fr.predNP), sRef = S ? this.resolve(S) : null;
+    let pc = L.get(fr.pred); const nNP = fr.nps.length, S = subjectNP(fr, fr.predNP), sRef = S ? this.resolve(S) : null;
     const objNP = first(fr, 'OBJ') || otherNP(fr, S, 'BARE'), oRef = objNP ? this.resolve(objNP) : null;
     const aboutSelf = sRef === SELF || (!S && fr.isQuestion), toSelf = sRef === SELF || oRef === SELF;
     const hasContent = fr.toks.some(t => t.pos === 'N' || t.pos === 'V' || t.pos === 'A' || t.pos === 'UNK' || t.pos === 'Q' || t.pos === 'NUM');
@@ -2430,8 +3052,20 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
       }
       if (ex.type === 'define' && !fr.isQuestion) {
         const P = fr.cop ? fr.predNP : (!fr.pred && nNP === 1 ? fr.nps[0] : null);
-        if (P && (!S || sRef === ex.word) && P.head !== '?') { const o = this.resolve(P); this.expect = null; if (o && o !== ex.word) { const oc = L.get(o); const w = L.get(ex.word); if (w && oc) Object.assign(w.f, oc.f), w._pat = null, w.val = oc.val, w.parent = o; tr.ops.push(this.learn(ex.word, oc && oc.cat === 'color' ? '색' : '이다', o)); return say(this.pick(['아, ', '']) + Sp.fact(ex.word, '이다', o) + '. ' + this.pick(['알았어', '새로 배웠어', '기억할게']) + '.'), plan; } }
+        if (P && (!S || sRef === ex.word) && P.head !== '?') { const o = this.resolve(P); this.expect = null; if (o && o !== ex.word) { const oc = L.get(o); const w = L.get(ex.word); if (w && oc) Object.assign(w.f, oc.f), w._pat = null, w.val = oc.val, w.parent = o; tr.ops.push(this.learn(ex.word, oc && oc.cat === 'color' ? '색' : '이다', o)); return say(this.pick(['아, ', '']) + this.fact(ex.word, '이다', o) + '. ' + this.pick(['알았어', '새로 배웠어', '기억할게']) + '.'), plan; } }
         if (fr.pred === '모르다' || (fr.intj.includes('no') && !hasContentBeyondIntj(fr))) { this.expect = null; return say('그렇구나. 나도 몰라.'), plan; }
+      }
+      if (ex.type === 'meaning') {
+        this.expect = null;
+        // only a reply that is about the word counts as its explanation ("뛰는 거야", "뛰다랑 비슷해"); a sentence with its own topic does not
+        const ownTopic = fr.nps.some(n => ['TOP', 'SUB', 'TOPX'].includes(n.role) && n.head !== ex.word && !['THIS', 'THAT', '뜻', '말', '의미', '것', '거'].includes(n.head));
+        if (!fr.isQuestion && !ownTopic) {
+          if (fr.pred === '모르다' || (fr.intj.includes('no') && !hasContentBeyondIntj(fr))) return say('그렇구나. 그럼 말만 기억해둘게.'), plan;
+          const skip = new Set(['하다', '이다', '같다', '비슷하다', '그렇다', '있다', '되다', '말하다', ex.word]);
+          const cand = fr.toks.filter(t => (t.pos === 'V' || t.pos === 'A') && t.cid && !skip.has(t.cid)).map(t => t.cid).concat(fr.nps.flatMap(n => n.mods || []).filter(m => !skip.has(m)));
+          const y = cand.find(c => { const cc = L.concepts.get(c); return cc && cc.stem != null && !cc.learned; });
+          if (y && this.definePred(ex.word, y)) { tr.ops.push(this.learn(ex.word, '뜻', y)); this.drive('L_middletemporal', 0.9); tr.steps.push('좌측 중측두이랑: 아는 낱말에 기대어 새 낱말의 뜻을 등록'); return say('아, "' + ex.word + '"' + (K.hasBatchim(ex.word) ? '은' : '는') + ' "' + y + '"' + (K.hasBatchim(y) ? '과' : '와') + ' 비슷한 말이구나. 기억할게.'), plan; }
+        }
       }
       if (ex.type === 'mood') this.expect = null;
       if (ex.type === 'mood' && !fr.isQuestion && ((fr.intj.length && ['yes', 'no', 'hmm'].includes(fr.intj[0]) && !fr.pred) || (pc && pc.attr === '기분' && (!S || sRef === USER)) || ((fr.pred === '좋다' || fr.pred === '그렇다') && (!S || sRef === USER)))) {
@@ -2539,6 +3173,31 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
         return say(ep ? '응. 네가 "' + ep.text + '"라고 했던 게 기억나.' : '아직 기억할 만한 일이 없어.'), plan;
       }
       if (P === '하다' && fr.nps.some(n => n.head === '이야기') && fr.tense === 'p') { const tp = Array.from(new Set(this.recentConcepts.map(c => c.cid))).filter(c => L.get(c) && L.get(c).pos === 'N').slice(-3); return say(tp.length && f.hippo > 0.3 ? tp.map(Sp.noun).join(', ') + ' 얘기를 했어.' : '잘 기억이 안 나.'), plan; }
+      // "코끼리는 코가 어때?" / "고양이는 어때?": qualities of a thing (optionally of one part or aspect of it)
+      if (P === '어떻다' && S && sRef && sRef !== SELF && sRef !== USER && !S.q && !MOODN.has(S.head)) {
+        const T0 = first(fr, 'TOP', 'TOPX'), S0 = first(fr, 'SUB'); this.wm.topic = sRef;
+        if (T0 && S0 && T0 !== S0 && !S0.q) {
+          const whole = this.resolve(T0), part = this.resolve(S0), rel = part === '색깔' ? '색' : part; this.wm.lastQuery = { s: whole, r: rel };
+          const { res, chain } = this.recallInherit(whole, rel);
+          if (res.length) return tr.ops.push({ op: 'recall', f: res[0] }), this.wm.lastAnswer = { s: whole, chain }, say(this.sayFact({ s: whole, r: res[0].r, o: res[0].o }) + '.'), plan;
+          return tr.ops.push({ op: 'recall', fail: true }), say(this.pick(['그건 몰라.', '그건 아직 몰라. 알려줘.'])), plan;
+        }
+        const isQual = x => { const oc = L.get(x.o); return x.r !== '이다' && x.r[0] !== '¬' && oc && (oc.pos === 'A' || oc.adjStem || oc.cat === 'color'); };
+        let res = this.recall({ s: sRef }, 8).filter(isQual), chain = [];
+        if (!res.length) for (const r0 of ['평가', '성질', '성격', '기분', '크기', '색', '맛']) { const g = this.recallInherit(sRef, r0); if (g.res.length && g.res.some(isQual)) { res = g.res.filter(isQual); chain = g.chain; break; } }
+        if (res.length) { tr.ops.push({ op: 'recall', f: res[0] }); this.wm.lastAnswer = { s: sRef, chain }; const pre = chain.length ? Sp.top(sRef) + ' ' + Sp.noun(chain[chain.length - 1]) + (K.hasBatchim(Sp.noun(chain[chain.length - 1])) ? '이니까, ' : '니까, ') : ''; return say(pre + (chain.length ? this.ans(res[0].s, res[0].r, res[0].o, 'o') : res.slice(0, 2).map(x => this.sayFact({ s: sRef, r: x.r, o: x.o })).join('. ')) + '.'), plan; }
+        const d = this.describe(sRef, 2); if (d.text) return say(d.text + '.'), plan;
+      }
+      // "코끼리는 뭐가 길어?": which part or aspect of the topic has that quality
+      if (q && q.np && q.role === 'SUB' && pc && pc.stem != null && P !== '이다' && P !== '있다' && P !== '없다') {
+        const T0 = first(fr, 'TOP', 'TOPX', 'LOC');
+        if (T0 && T0 !== q.np && !T0.q && !(PSYCH[P] && this.animate(T0))) {
+          const whole = this.resolve(T0), val = pc.value || P, generic = new Set(['성질', '행동', pc.attr || '']);
+          const res = this.recall({ s: whole, o: val }, 6).filter(x => x.r[0] !== '¬' && !generic.has(x.r) && L.get(x.r) && L.get(x.r).pos === 'N');
+          if (res.length) return tr.ops.push({ op: 'recall', f: res[0] }), this.wm.topic = whole, say(res.slice(0, 2).map(x => this.sayFact(x)).join('. ') + '.'), plan;
+          return tr.ops.push({ op: 'recall', fail: true }), say(this.pick(['그건 몰라.', '떠오르는 게 없어.'])), plan;
+        }
+      }
       // why
       if (q && q.type === 'why') {
         if (!P || INTRO.has(P) || P === '그렇다' || P === '어떻다' || L.get(P) && L.get(P).attr === '기분' || P === '울다' || P === '웃다') { const c = this.causeText(aff.label); return say(c ? c + '.' : '그냥. 특별한 이유는 없어.'), plan; }
@@ -2602,9 +3261,15 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
           this.wm.topic = sRef;
           let rel = PN.which && PN.head !== '?' && (ATTRN.has(PN.head) || (L.get(PN.head) && L.get(PN.head).cat === 'attr')) ? (PN.head === '색깔' ? '색' : PN.head) : PN.q === 'where' ? '위치' : '이다';
           this.wm.lastQuery = { s: sRef, r: rel };
+          if (rel === '이다' && PN.which && PN.head && PN.head !== '?' && L.concepts.has(PN.head)) {
+            const kind = PN.head, isKind = o => { let c = o, n = 0; while (c && n++ < 5) { if (c === kind) return true; c = (L.concepts.get(c) || {}).parent; } return false; };
+            const hit = this.recall({ s: sRef, r: '이다' }, 8).find(x => x.o !== kind && isKind(x.o));
+            if (hit) return tr.ops.push({ op: 'recall', f: hit }), this.wm.topic = hit.o, say(this.sayFact(hit) + '.'), plan;
+            if (kind !== '것' && kind !== '종류') return tr.ops.push({ op: 'recall', fail: true }), say(this.pick(['그건 몰라.', '그건 아직 몰라.'])), plan;
+          }
           let { res, chain } = this.recallInherit(sRef, rel);
           if (!res.length && rel === '위치') ({ res, chain } = this.recallInherit(sRef, '살다'));
-          if (res.length) { tr.ops.push({ op: 'recall', f: res[0] }); this.wm.lastAnswer = { s: sRef, chain }; const pre = chain.length ? Sp.top(sRef) + ' ' + Sp.noun(chain[chain.length - 1]) + (K.hasBatchim(Sp.noun(chain[chain.length - 1])) ? '이니까, ' : '니까, ') : ''; return say(pre + (chain.length ? Sp.answer(res[0].s, res[0].r, res[0].o, 'o') : this.sayFact({ s: sRef, r: res[0].r, o: res[0].o })) + '.'), plan; }
+          if (res.length) { tr.ops.push({ op: 'recall', f: res[0] }); this.wm.lastAnswer = { s: sRef, chain }; const pre = chain.length ? Sp.top(sRef) + ' ' + Sp.noun(chain[chain.length - 1]) + (K.hasBatchim(Sp.noun(chain[chain.length - 1])) ? '이니까, ' : '니까, ') : ''; return say(pre + (chain.length ? this.ans(res[0].s, res[0].r, res[0].o, 'o') : this.sayFact({ s: sRef, r: res[0].r, o: res[0].o })) + '.'), plan; }
           if (rel === '이다') { const d = this.describe(sRef, 2); if (d.text) return tr.ops.push({ op: 'recall', f: d.res[0] }), say(d.text + '.'), plan; }
           tr.ops.push({ op: 'recall', fail: true });
           const c = L.get(sRef); if (!c || c.learned || this._newWords.includes(sRef)) { this.expect = { type: 'define', word: sRef, until: this.core.t + 60 }; this.appraise('novel', 1); return say(this.pick([Sp.noun(sRef) + '? 처음 듣는 말이야. ' + Sp.sub(sRef) + ' 뭐야?', Sp.top(sRef) + ' 나도 몰라. 알려줘.'])), plan; }
@@ -2616,7 +3281,15 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
       const whichNP = P === '있다' && !fr.cop ? fr.nps.find(n => n.which && n.head && n.head !== '?') : null;
       if (whichNP || (q && q.np && (q.role === 'SUB' || q.role === 'BARE') && ((fr.cop && fr.predNP && !fr.predNP.q) || (P === '있다' && (first(fr, 'TOP') || first(fr, 'LOC')))))) {
         const cat = whichNP ? this.resolve(whichNP) : fr.cop ? this.resolve(fr.predNP) : this.resolve(first(fr, 'TOP') || first(fr, 'LOC')), oc = L.get(cat);
-        if (cat) { const res = this.recall({ r: oc && oc.cat === 'color' && cat !== '색' ? '색' : '이다', o: cat }, 5); if (res.length) return tr.ops.push({ op: 'recall', f: res[0] }), say(Sp.cop(res.map(x => Sp.noun(x.s)).join(', ')) + '.' + (res.length >= 5 ? ' 더 있어.' : '')), plan; return say('떠오르는 게 없어.'), plan; }
+        if (cat) {
+          const res = this.recall({ r: oc && oc.cat === 'color' && cat !== '색' ? '색' : '이다', o: cat }, 5); if (res.length) return tr.ops.push({ op: 'recall', f: res[0] }), say(Sp.cop(res.map(x => Sp.noun(x.s)).join(', ')) + '.' + (res.length >= 5 ? ' 더 있어.' : '')), plan;
+          if (P === '있다') {
+            const at = this.recall({ r: '위치', o: cat }, 4).concat(this.recall({ r: '살다', o: cat }, 3)), has = this.recall({ s: cat, r: '있다' }, 4);
+            const names = Array.from(new Set(at.map(x => x.s).concat(has.map(x => x.o)))).slice(0, 5);
+            if (names.length) return tr.ops.push({ op: 'recall', f: at[0] || has[0] }), say(Sp.noun(cat) + '에는 ' + K.withJosa(names.map(Sp.noun).join(', '), '이/가') + ' 있어.'), plan;
+          }
+          return say('떠오르는 게 없어.'), plan;
+        }
       }
       // wh-questions with verbs / adjectives
       if (q && pc && (pc.pos === 'V' || pc.pos === 'A') && P !== '이다') {
@@ -2634,7 +3307,11 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
         const { res, chain } = this.recallInherit(who, rel0);
         if (res.length) { tr.ops.push({ op: 'recall', f: res[0] }); this.wm.lastAnswer = { s: who, chain }; this.wm.topic = res[0].o; return say(res.length > 1 ? Sp.top(who) + ' ' + res.map(x => Sp.noun(x.o)).join(', ') + (K.hasBatchim(Sp.noun(res[res.length - 1].o)) ? '을 ' : '를 ') + Sp.pred(rel0) + '.' : this.sayFact(res[0]) + '.'), plan; }
         tr.ops.push({ op: 'recall', fail: true });
-        if (P === '하다' && who !== SELF) { const act = this.recallInherit(who, '행동'); if (act.res.length) return say(this.sayFact(act.res[0]) + '.'), plan; }
+        if (P === '하다' && who !== SELF) {                         // "소방관은 뭘 해?": what it does — its own doings first, then what its kind does
+          const own = this.recall({ s: who }, 8).filter(x => { const rc = L.get(x.r); return x.r === '행동' || (rc && rc.pos === 'V' && rc.stem != null && !PSYCH[x.r] && x.r !== '좋아하다' && x.r !== '싫어하다'); });
+          if (own.length) return tr.ops.push({ op: 'recall', f: own[0] }), this.wm.topic = who, say(own.slice(0, 2).map(x => this.sayFact(x)).join('. ') + '.'), plan;
+          const act = this.recallInherit(who, '행동'); if (act.res.length) return say(this.sayFact(act.res[0]) + '.'), plan;
+        }
         return say(who === USER ? '네가 말해준 적이 없어. 몰라.' : this.pick(['몰라.', '그건 아직 몰라.'])), plan;
       }
       // "X는?" — repeat the last question for a new topic (working memory of the question frame)
@@ -2657,17 +3334,17 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
         const props = this.propsOf(fr).filter(p => p.s && p.o);
         if (props.length) {
           const p = props[0]; this.wm.topic = p.s; const baseR = p.r[0] === '¬' ? p.r.slice(1) : p.r, negQ = p.r[0] === '¬';
-          if (p.s === SELF && baseR === '이다') { const v = this.verifyIsA(SELF, p.o); return say(v.ans === true ? '응, 맞아. ' + Sp.fact(SELF, '이다', p.o) + '.' : v.ans === false ? '아니야. ' + Sp.fact(SELF, '¬이다', p.o) + '.' : '음… 잘 모르겠어. 나는 뇌라는 것만 알아.'), plan; }
+          if (p.s === SELF && baseR === '이다') { const v = this.verifyIsA(SELF, p.o); return say(v.ans === true ? '응, 맞아. ' + this.fact(SELF, '이다', p.o) + '.' : v.ans === false ? '아니야. ' + this.fact(SELF, '¬이다', p.o) + '.' : '음… 잘 모르겠어. 나는 뇌라는 것만 알아.'), plan; }
           if (baseR === '이다') {
             const v = this.verifyIsA(p.s, p.o);
-            if (v.ans === true) return tr.ops.push({ op: 'verify', ok: true }), say((negQ ? '아니야. ' : '응. ') + (v.chain.length ? Sp.top(p.s) + ' ' + Sp.noun(v.chain[0]) + (K.hasBatchim(Sp.noun(v.chain[0])) ? '이고, ' : '고, ') + Sp.top(v.chain[v.chain.length - 1]) + ' ' + Sp.cop(Sp.noun(p.o)) : Sp.fact(p.s, '이다', p.o)) + '.'), plan;
-            if (v.ans === false) return say('아니야. ' + Sp.fact(p.s, '¬이다', p.o) + '.'), plan;
+            if (v.ans === true) return tr.ops.push({ op: 'verify', ok: true }), say((negQ ? '아니야. ' : '응. ') + (v.chain.length ? Sp.top(p.s) + ' ' + Sp.noun(v.chain[0]) + (K.hasBatchim(Sp.noun(v.chain[0])) ? '이고, ' : '고, ') + Sp.top(v.chain[v.chain.length - 1]) + ' ' + Sp.cop(Sp.noun(p.o)) : this.fact(p.s, '이다', p.o)) + '.'), plan;
+            if (v.ans === false) return say('아니야. ' + this.fact(p.s, '¬이다', p.o) + '.'), plan;
             const d = this.recall({ s: p.s, r: '이다' }, 1); return say(d.length ? '그건 모르겠어. 내가 아는 건, ' + this.sayFact(d[0]) + '.' : '모르겠어.'), plan;
           }
           const exact = this.recallInherit(p.s, baseR, p.o); const { res, chain } = exact.res.length ? exact : this.recallInherit(p.s, baseR), hit = res.find(x => x.o === p.o);
           const negRes = this.recall({ s: p.s, r: '¬' + baseR, o: p.o }, 1);
           if (negRes.length && !negQ) return say('아니. ' + this.sayFact(negRes[0]) + '.'), plan;
-          if (hit) return tr.ops.push({ op: 'verify', ok: true }), this.wm.lastAnswer = { s: p.s, chain }, say((negQ ? '아니, ' : '응, ') + (chain.length ? Sp.top(p.s) + ' ' + Sp.noun(chain[chain.length - 1]) + (K.hasBatchim(Sp.noun(chain[chain.length - 1])) ? '이니까 ' : '니까 ') + Sp.answer(p.s, baseR, p.o, 'o') : this.sayFact({ s: p.s, r: baseR, o: p.o })) + '.'), plan;
+          if (hit) return tr.ops.push({ op: 'verify', ok: true }), this.wm.lastAnswer = { s: p.s, chain }, say((negQ ? '아니, ' : '응, ') + (chain.length ? Sp.top(p.s) + ' ' + Sp.noun(chain[chain.length - 1]) + (K.hasBatchim(Sp.noun(chain[chain.length - 1])) ? '이니까 ' : '니까 ') + this.ans(p.s, baseR, p.o, 'o') : this.sayFact({ s: p.s, r: baseR, o: p.o })) + '.'), plan;
           if (negRes.length) return say('아니. ' + this.sayFact(negRes[0]) + '.'), plan;
           if (res.length && (SINGLE.has(baseR) || ATTRN.has(baseR))) return say('내가 알기로는 ' + this.sayFact(res[0]) + '.'), plan;
           return say(p.s === USER ? '그건 네가 말해준 적이 없어.' : this.pick(['모르겠어.', '그건 아직 몰라.'])), plan;
@@ -2677,8 +3354,11 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
     // --- statements ---
     if (!fr.isQuestion && fr.pred) {
       // the speaker's own feeling
-      if (pc && pc.attr === '기분' && (sRef === USER || (!S && !objNP))) {
-        tr.ops.push(this.learn(USER, '기분', fr.pred)); this.remember({ who: USER, text, emo: pc.val, kind: 'feeling' });
+      const moodNP = first(fr, 'SUB'), moodTop = first(fr, 'TOP', 'TOPX');
+      const moodStmt = pc && pc.pos === 'A' && moodNP && MOODN.has(moodNP.head) && !moodNP.poss && (!moodTop || moodTop.head === 'USER');   // "기분이 좋아", "나는 마음이 아파"
+      if (pc && (moodStmt || (pc.attr === '기분' && (sRef === USER || (!S && !objNP))))) {
+        if (moodStmt && fr.neg) pc = Object.assign({}, pc, { val: -pc.val });
+        tr.ops.push(this.learn(USER, moodStmt && fr.neg ? '¬기분' : '기분', fr.pred)); this.remember({ who: USER, text, emo: pc.val, kind: 'feeling' });
         this.drive('insula', 0.9); this.drive('rostralanteriorcingulate', 0.7); this.drive('R_supramarginal', 0.6); tr.steps.push('앞섬엽·대상피질: 공감 공명');
         if (pc.val < -0.2) { this.tone('amygdala', 0.03); return say(this.pick([Sp.pred(fr.pred).replace(/어$|아$|해$/, m => m) + '? 무슨 일이야?', '그렇구나… 나도 마음이 무거워져.', '힘들겠다. 얘기해줘.'])), plan; }
         return say(this.pick(['잘됐다! 나도 기분이 좋아져.', '좋겠다.', '그렇구나!'])), plan;
@@ -2689,17 +3369,27 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
         for (const p of props) {
           const baseR = p.r[0] === '¬' ? p.r.slice(1) : p.r;
           // statements about the brain itself are checked against what it already knows
-          if (p.s === SELF && baseR === '이다') { const v = this.verifyIsA(SELF, p.o); if (v.ans === true && p.r[0] !== '¬') { outs.push('응, 맞아. ' + Sp.fact(SELF, '이다', p.o)); continue; } if (v.ans === false && p.r[0] !== '¬') { outs.push('아니야. ' + Sp.fact(SELF, '¬이다', p.o)); continue; } }
+          if (p.s === SELF && baseR === '이다') { const v = this.verifyIsA(SELF, p.o); if (v.ans === true && p.r[0] !== '¬') { outs.push('응, 맞아. ' + this.fact(SELF, '이다', p.o)); continue; } if (v.ans === false && p.r[0] !== '¬') { outs.push('아니야. ' + this.fact(SELF, '¬이다', p.o)); continue; } }
           if (p.s === SELF && p.r === '이름') { const o0 = Sp.noun(p.o); tr.ops.push(this.learn(SELF, '이름', p.o, 0.5)); this.appraise('reward', 0.5, text); outs.push(o0 + '… 내 이름이구나. 좋아. 나는 ' + Sp.cop(o0)); continue; }
           const emo = ((L.get(p.o) || {}).val || 0) * 0.5;
+          // "아니야, 하늘은 파란색이야": a correction suppresses the other values held for the same slot (and remembers that they were wrong)
+          let fixed = null;
+          if (fr.intj.includes('no') && p.r[0] !== '¬' && baseR !== '이름' && p.s !== SELF) {
+            for (const x of this.recall({ s: p.s, r: p.r }, 4)) if (x.o !== p.o && x.via !== 'lexicon') { this.mem.weaken(x.s, x.r, x.o, 0.1); this.mem.store(p.s, '¬' + p.r, x.o, { hip: this.encodeStrength(), ctx: 0.1 }); fixed = x.o; }
+            this.wm.items = this.wm.items.filter(w => !(w.s === p.s && w.r === p.r && w.o !== p.o));
+            if (fixed) { this.drive('caudalanteriorcingulate', 0.9); this.drive('rostralmiddlefrontal', 0.7); tr.steps.push('전대상피질·전전두엽: 틀린 답을 억제하고 고침'); }
+          }
           const t1 = this.learn(p.s, p.r, p.o, emo); tr.ops.push(t1); this.wm.topic = p.s;
-          if (t1.hip < 0.3) tr.steps.push('해마 부호화 실패 (작업기억에만 유지)'); else tr.steps.push('해마: 새 연합 부호화 (강도 ' + t1.hip.toFixed(2) + ')');
-          if (t1.replaced) { surprise += 1; outs.push('어? ' + Sp.noun(t1.replaced) + '인 줄 알았는데. ' + Sp.fact(p.s, p.r, p.o, { possessive: true }) + '. 고쳐둘게'); }
-          else if (t1.revised) { surprise += 1; outs.push('어, 내가 잘못 알고 있었네. ' + Sp.fact(p.s, p.r, p.o) + '. 고칠게'); }
-          else if (t1.known) outs.push(this.pick(['응, 알아. ', '맞아. ']) + Sp.fact(p.s, p.r, p.o, { possessive: SINGLE.has(baseR) }));
+          // a word taught earlier now gets its category: it takes over the category's sensory and emotional colouring
+          if (p.r === '이다') { const sc = L.concepts.get(p.s), oc = L.concepts.get(p.o); if (sc && sc.learned && sc.pos === 'N' && oc && oc.pos === 'N' && !sc.parent && p.s !== SELF && p.s !== USER) { sc.parent = p.o; if (!Object.keys(sc.f).length) { Object.assign(sc.f, oc.f); sc._pat = null; sc.val = oc.val; sc.aro = oc.aro; } } }
+          if (t1.lex) tr.steps.push('앞쪽 측두엽: 낱말 뜻에 이미 들어 있는 지식'); else if (t1.hip < 0.3) tr.steps.push('해마 부호화 실패 (작업기억에만 유지)'); else tr.steps.push('해마: 새 연합 부호화 (강도 ' + t1.hip.toFixed(2) + ')');
+          if (fixed) { surprise += 1; outs.push('아, ' + (L.get(fixed) && (L.get(fixed).stem != null) ? this.fact(p.s, '¬' + p.r, fixed).replace(/^\S+\s/, '') : K.withJosa(Sp.noun(fixed), '이/가') + ' 아니구나') + '. ' + this.fact(p.s, p.r, p.o) + '. 고쳐둘게'); }
+          else if (t1.replaced) { surprise += 1; outs.push('어? ' + Sp.noun(t1.replaced) + '인 줄 알았는데. ' + this.fact(p.s, p.r, p.o, { possessive: true }) + '. 고쳐둘게'); }
+          else if (t1.revised) { surprise += 1; outs.push('어, 내가 잘못 알고 있었네. ' + this.fact(p.s, p.r, p.o) + '. 고칠게'); }
+          else if (t1.known) outs.push(this.pick(['응, 알아. ', '맞아. ']) + this.fact(p.s, p.r, p.o, { possessive: SINGLE.has(baseR) }));
           else {
-            const ft = Sp.fact(p.s, p.r, p.o, { possessive: SINGLE.has(baseR) || (!L.get(baseR) || L.get(baseR).pos === 'N') && !ATTRN.has(baseR) });
-            const poss = SINGLE.has(baseR) || (!L.get(baseR) || L.get(baseR).pos === 'N') && !ATTRN.has(baseR), fg = Sp.fact(p.s, p.r, p.o, { possessive: poss, guna: true });
+            const ft = this.fact(p.s, p.r, p.o, { possessive: SINGLE.has(baseR) || (!L.get(baseR) || L.get(baseR).pos === 'N') && !ATTRN.has(baseR) });
+            const poss = SINGLE.has(baseR) || (!L.get(baseR) || L.get(baseR).pos === 'N') && !ATTRN.has(baseR), fg = this.fact(p.s, p.r, p.o, { possessive: poss, guna: true });
             if (p.s === USER && p.r === '이름') { outs.push(Sp.noun(p.o) + '… 기억할게. 반가워, ' + Sp.noun(p.o) + '!'); this.appraise('reward', 0.4, text); }
             else if (p.s === USER) outs.push(fg + this.pick(['. 기억할게', '. 알았어', '']));
             else outs.push(this.pick([fg + this.pick(['. 기억할게', '. 새로 배웠어', '']), this.pick(['아, ', '음, ']) + ft + this.pick(['. 알았어', '. 기억할게'])]));
@@ -2780,7 +3470,7 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
     // being called by name ("뇌야, …" / "… 뇌야") is an address, not part of the proposition
     { const bare = heard.replace(/^\s*뇌야[\s,!~]*/, '').replace(/[\s,]*뇌야([\s!?.~]*)$/, '$1').trim(); if (bare) heard = bare; else heard = '안녕'; }
     if (f.wernicke < 0.75) { heard = this._garble(text, clamp(1.15 - f.wernicke * 1.2, 0, 1)); garbled = heard !== text; }
-    const fr = NS.Parse.parse(heard); fr.text = text;
+    const fr = NS.Parse.parse(heard); fr.text = text; fr.heard = heard;
     // conditioned reactions to words (amygdala-dependent)
     const eoj = Math.max(1, new Set(fr.toks.map(t => t.e)).size), per = 0.2, tEnd = eoj * per;
     this.emit({ kind: 'phase', phase: 'listen', dur: tEnd });
@@ -3071,22 +3761,23 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
       const fr = NS.Parse.parse(line); this._newWords = [];
       const props = this.propsOf(fr).filter(p => p.s && p.o);
       if (!props.length || this._newWords.length) { bad.push(line + (this._newWords.length ? ' [미등록: ' + this._newWords.join(',') + ']' : '')); continue; }
-      for (const p of props) { this.mem.store(p.s, p.r, p.o, { innate: true }); ok++; }
+      for (const p of props) { ok++; if (p.r === '이다' && (L.concepts.get(p.s) || {}).parent === p.o) continue; this.mem.store(p.s, p.r, p.o, { innate: true }); }   // category membership already lives in the lexicon
     }
-    // category membership from the lexicon (사과 is-a 과일 …)
-    for (const c of L.concepts.values()) if (c.pos === 'N' && c.parent && !c.learned && L.get(c.parent)) { this.mem.store(c.cid, '이다', c.parent, { innate: true }); ok++; }
     return { ok, bad };
   };
   // ---- persistence of what was learned from the user -------------------------------------------------
   M.exportState = function () {
     const facts = []; for (const f of this.mem.facts.values()) if (f.src !== 'innate') facts.push([f.s, f.r, f.o, +f.h.toFixed(2), +f.c.toFixed(2), f.n, +(f.emo || 0).toFixed(2)]);
-    const words = []; for (const c of L.concepts.values()) if (c.learned) words.push([c.cid, c.f, c.parent || null]);
+    // words taught in conversation: nouns keep their category, verbs and adjectives their part of speech and conjugation class
+    const words = []; for (const c of L.concepts.values()) if (c.learned && !c.derived) words.push(c.stem != null ? [c.cid, c.f, null, c.pos, c.cls || '', c.attr || null] : [c.cid, c.f, c.parent || null]);
     return { v: 1, facts, words, episodes: this.episodes.slice(-25), cs: Array.from(this.cs.entries()), bond: this.bond, S: this.sys.S, askedName: !!this.askedName, rpe: this.rpe, age: this.core.t - this.birth };
   };
-  M.importState = function (st) {
+  // merge: only add the words and facts (used when a file is brought into a brain that has already learned things)
+  M.importState = function (st, merge) {
     if (!st || st.v !== 1) return false;
-    for (const [w, f, parent] of st.words || []) { if (!L.get(w)) { const c = L.learn(w, 'N', f || {}); if (parent) c.parent = parent; } }
+    for (const [w, f, parent, pos, cls, attr] of st.words || []) { if (L.concepts.has(w)) continue; if (pos === 'V' || pos === 'A') L.learnPred(w, pos, cls || '', f || {}, attr ? { attr } : null); else { const c = L.learn(w, 'N', f || {}); if (parent) c.parent = parent; } }
     for (const [s, r, o, h, c] of st.facts || []) { const f = this.mem.store(s, r, o, { hip: h, ctx: 0 }); f.c = c; if (c > 0) this.mem._write(this.mem.WC, this.mem.index(s, r, o, 'C'), s, r, o, c); }
+    if (merge) return true;
     this.episodes = (st.episodes || []).map(e => Object.assign({}, e, { t: -1e4 })); this.cs = new Map(st.cs || []); this.bond = st.bond || 0; this.askedName = !!st.askedName; if (st.rpe) this.rpe = st.rpe;
     if (typeof st.S === 'number') this.sys.S = clamp(st.S, 0.15, 0.6);
     return true;
@@ -3257,6 +3948,197 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
 수학은 어려워
 내일은 미래야
 어제는 과거야
+기린은 목이 길어
+기린은 키가 커
+코끼리는 코가 길어
+토끼는 귀가 길어
+하마는 커
+다람쥐는 작아
+병아리는 노래
+병아리는 작아
+까마귀는 까매
+백조는 하얘
+북극곰은 하얘
+북극곰은 북극에 살아
+낙타는 사막에 살아
+캥거루는 호주에 살아
+캥거루는 뛰어
+판다는 중국에 살아
+판다는 대나무를 먹어
+코알라는 호주에 살아
+돌고래는 바다에 살아
+돌고래는 똑똑해
+악어는 무서워
+치타는 빨라
+달팽이는 느려
+타조는 안 날아
+타조는 빨라
+박쥐는 날아
+박쥐는 새가 아니야
+고래는 물고기가 아니야
+참새는 작아
+앵무새는 말해
+개구리는 뛰어
+꿀벌은 꿀을 만들어
+반딧불이는 빛나
+매미는 시끄러워
+새우는 바다에 살아
+오징어는 바다에 살아
+문어는 다리가 많아
+고슴도치는 가시가 많아
+사슴은 뿔이 있어
+염소는 풀을 먹어
+고양이는 쥐를 잡아
+곤충은 작아
+장미는 빨개
+장미는 향기로워
+해바라기는 노래
+개나리는 노래
+벚꽃은 분홍색이야
+잔디는 초록색이야
+선인장은 가시가 많아
+소나무는 초록색이야
+고추는 매워
+고구마는 달아
+호박은 주황색이야
+옥수수는 노래
+시금치는 초록색이야
+쌀은 하얘
+두부는 하얘
+두부는 부드러워
+치즈는 노래
+카레는 매워
+설탕은 달아
+빙수는 차가워
+국물은 뜨거워
+콜라는 달아
+물은 투명해
+얼음은 딱딱해
+용암은 뜨거워
+북극은 추워
+사막은 더워
+사막은 건조해
+바위는 딱딱해
+바위는 무거워
+솜은 부드러워
+솜은 가벼워
+유리는 투명해
+고무는 말랑해
+철은 무거워
+금은 노래
+다이아몬드는 단단해
+석유는 까매
+연기는 회색이야
+무지개는 예뻐
+폭풍은 무서워
+지진은 무서워
+번개는 밝아
+천둥은 시끄러워
+가을은 시원해
+새벽은 조용해
+봄은 꽃이 피어
+여름은 비가 와
+가을은 낙엽이 떨어져
+겨울은 눈이 와
+지구는 둥글어
+지구는 행성이야
+달은 지구를 돌아
+지구는 해를 돌아
+해는 별이야
+화성은 빨개
+목성은 커
+별은 멀어
+우주선은 우주에 가
+영국의 수도는 런던이야
+중국의 수도는 베이징이야
+이탈리아의 수도는 로마야
+북한의 수도는 평양이야
+서울은 한국에 있어
+제주도는 섬이야
+독도는 섬이야
+한라산은 제주도에 있어
+에베레스트는 높아
+태평양은 넓어
+아프리카는 더워
+박물관은 조용해
+놀이공원은 재미있어
+감옥은 무서워
+공항은 비행기가 있어
+약국은 약이 있어
+서점은 책이 있어
+도서관은 책이 많아
+바다는 물이 많아
+사막은 모래가 많아
+숲은 나무가 많아
+도시는 사람이 많아
+사전은 낱말이 많아
+소방관은 불을 꺼
+경찰관은 도둑을 잡아
+기자는 뉴스를 써
+어부는 물고기를 잡아
+약사는 약을 만들어
+수의사는 동물을 고쳐
+교사는 가르쳐
+프로그래머는 코드를 써
+작곡가는 음악을 만들어
+시인은 시를 써
+우주비행사는 우주에 가
+도둑은 나빠
+영웅은 용감해
+아기는 울어
+심장은 피를 보내
+폐는 공기를 마셔
+근육은 움직여
+뼈는 딱딱해
+감기는 기침이 나
+백신은 병을 막아
+주사는 아파
+전전두엽은 계획을 만들어
+운동피질은 근육을 움직여
+뉴런은 신호를 보내
+시냅스는 뉴런을 연결해
+해마는 장기기억을 만들어
+잠은 기억을 지켜
+편도체는 공포를 만들어
+신경세포는 뉴런이야
+칼은 날카로워
+바늘은 날카로워
+가위는 종이를 잘라
+냉장고는 차가워
+난로는 뜨거워
+선풍기는 시원해
+에어컨은 시원해
+전구는 밝아
+풍선은 가벼워
+로켓은 빨라
+자전거는 바퀴가 있어
+자동차는 바퀴가 있어
+기차는 빨라
+헬리콥터는 날아
+우주선은 날아
+시계는 시간을 알려줘
+컴퓨터는 계산해
+친절은 좋아
+폭력은 나빠
+거짓은 나빠
+우정은 소중해
+가족은 소중해
+건강은 중요해
+약속은 중요해
+게임은 재미있어
+여행은 즐거워
+숙제는 힘들어
+방학은 즐거워
+시험은 어려워
+생일은 즐거워
+동사는 낱말이야
+형용사는 낱말이야
+명사는 낱말이야
+한글은 글자야
+한국어는 언어야
+영어는 언어야
+일요일은 휴일이야
+토요일은 주말이야
 `.trim().split('\n').map(s => s.trim()).filter(Boolean);
 })(typeof globalThis !== 'undefined' ? (globalThis.NS = globalThis.NS || {}) : (window.NS = window.NS || {}));
 </script>
@@ -3814,7 +4696,7 @@ void main() {
   const MOOD = { calm: '평온함', asleep: '잠듦', pain: '아픔', fear: '겁남', anger: '화남', joy: '기쁨', good: '기분 좋음', sad: '가라앉음', bad: '언짢음', sleepy: '졸림', bored: '심심함' };
   const STAGE = { N1: '얕은 잠 N1', N2: '잠 N2', N3: '깊은 잠 N3', REM: '렘수면' };
   const SENSE = { light: '빛을 비췄습니다', sound: '소리를 들려줬습니다', touch: '오른손을 건드렸습니다', pain: '통증 자극을 줬습니다', reward: '보상을 줬습니다', threat: '위협 자극을 보여줬습니다' };
-  const CHIPS = ['안녕', '너는 누구야?', '내 이름은 …', '사과는 무슨 색이야?', '펭귄은 날아?', '두리안은 과일이야', '두리안은 뭐야?', '기분이 어때?', '너 정말 똑똑하다', '지금 무슨 생각 해?'];
+  const CHIPS = ['안녕', '너는 누구야?', '내 이름은 …', '기린은 뭐가 길어?', '펭귄은 날 수 있어?', '두리안은 과일이야', '두리안은 뭐야?', '토끼는 깡충거려', '기분이 어때?', '지금 무슨 생각 해?'];
 
   // ---- loading ---------------------------------------------------------------------------------
   async function loadData() {
@@ -3871,7 +4753,7 @@ void main() {
       if (!el) { el = document.createElement('div'); el.className = 'm-brain' + (m.spontaneous ? ' spont' : ''); el.appendChild(document.createElement('span')); $('log').appendChild(el); S.said.set(m.id, el); }
       el.firstChild.textContent = m.text;
       if (m.done) {
-        S.said.delete(m.id); if (m.spontaneous) $('phase').textContent = '';
+        S.said.delete(m.id); if (m.spontaneous) $('phase').textContent = ''; else save();        // what was just learned is on disk before the next sentence
         if (m.arrest) { const s = document.createElement('small'); s.textContent = '말이 나오지 않았습니다. 하려던 말: ' + (m.intended || ''); el.appendChild(s); }
         else if (m.intended) { const s = document.createElement('small'); s.textContent = '하려던 말: ' + m.intended; el.appendChild(s); }
         const steps = traceLines(m.trace);
@@ -3886,12 +4768,14 @@ void main() {
     else if (m.kind === 'state') syncButtons();
   }
   // the route an answer took, in plain words: free-text steps from the mind plus its memory operations
-  const VIA = { hippocampus: '해마 색인을 거쳐', cortex: '피질 시냅스에서 바로', both: '해마와 피질 양쪽에서' };
+  const VIA = { hippocampus: '해마 색인을 거쳐', cortex: '피질 시냅스에서 바로', both: '해마와 피질 양쪽에서', lexicon: '낱말 뜻에 들어 있는 갈래 지식에서', 'working memory': '방금 들은 말을 붙들고 있는 작업 기억에서' };
   function traceLines(tr) {
     if (!tr) return []; const out = (tr.steps || []).filter(Boolean).slice();
     for (const o of tr.ops || []) {
       if (!o) continue; const f = o.f || (o.s ? o : null), txt = f ? NS.Speech.fact(f.s, f.r, f.o) : '';
       if (o.op === 'store') out.push('새 연합을 저장: ' + txt);
+      else if (o.op === 'known') out.push('이미 아는 것: ' + txt + ' (낱말 뜻에 들어 있음)');
+      else if (o.op === 'word') out.push('새 낱말을 어휘에 등록: ' + o.word + ' (' + (o.pos === 'A' ? '형용사' : '동사') + ')');
       else if (o.op === 'recall') out.push(o.fail || !f ? '기억 회상 실패: 맞는 뉴런 집합이 점화하지 않음' : '기억 회상: ' + txt + ' (' + (VIA[f.via] || '연합 기억에서') + ')');
       else if (o.op === 'verify') out.push('사실 확인: ' + txt + (o.fail ? ' → 맞는 기억 없음' : ''));
     }
@@ -4002,13 +4886,83 @@ void main() {
     let armed = 0;
     $('a-forget').addEventListener('click', () => {
       if (performance.now() > armed) { armed = performance.now() + 4000; $('a-forget').textContent = '한 번 더 누르면 지웁니다'; setTimeout(() => { $('a-forget').textContent = '배운 것 모두 지우기'; }, 4000); return; }
-      armed = 0; try { localStorage.removeItem(SAVE_KEY); } catch (err) {} NS.Lex.forgetLearned(); buildBrain(null); $('log').textContent = ''; $('stream').textContent = ''; $('chips').hidden = false; select(-1); syncDials(); $('a-forget').textContent = '배운 것 모두 지우기';
-      for (const k of ['caf', 'anes', 'psy', 'gabaA']) $('d-' + k).value = 0; for (const k of ['DA', 'HT', 'NE', 'ACh']) $('n-' + k).value = 1; syncDials(); memory(); note('배운 것을 모두 지우고 처음 상태로 돌아갔습니다.');
+      armed = 0; try { localStorage.removeItem(SAVE_KEY); } catch (err) {} NS.Lex.forgetLearned(); buildBrain(null); $('chips').hidden = false; $('a-forget').textContent = '배운 것 모두 지우기'; $('carry-text').value = '';
+      resetPanels(); memory(); note('배운 것을 모두 지우고 처음 상태로 돌아갔습니다.');
     });
+    $('a-save').addEventListener('click', () => { const ok = save(); memory(); $('a-save').textContent = ok ? '저장했습니다' : '저장하지 못했습니다'; setTimeout(() => { $('a-save').textContent = '지금 저장'; }, 2000); });
+    $('a-export').addEventListener('click', exportFile);
+    $('a-import').addEventListener('click', () => $('f-import').click());
+    $('f-import').addEventListener('change', ev => { const file = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!file) return; if (file.size > 2e6) { note('파일이 너무 큽니다. 이 뇌에서 내보낸 파일이 맞는지 확인해 주세요.'); return; } const rd = new FileReader(); rd.onload = () => importText(String(rd.result || '')); rd.onerror = () => note('파일을 읽지 못했습니다.'); rd.readAsText(file); });
+    $('a-show').addEventListener('click', () => { $('carry-text').value = exportText(); });
+    $('a-copy').addEventListener('click', copyCarry);
+    $('a-paste').addEventListener('click', () => { const t = $('carry-text').value.trim(); if (!t) { note('먼저 내보낸 글자를 붙여넣어 주세요.'); return; } if (importText(t)) $('carry-text').value = ''; });
+    { const ws = NS.Lex.stats(), fmt = n => n.toLocaleString('ko-KR'); $('ev-words').textContent = '명사 ' + fmt(ws.N) + '개, 동사 ' + fmt(ws.V) + '개, 형용사 ' + fmt(ws.A) + '개로 모두 ' + fmt(ws.N + ws.V + ws.A) + '개'; }
     addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
     select(-1); syncDials(); syncButtons();
   }
-  function save() { if (!mind) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(mind.exportState())); } catch (err) { /* storage may be unavailable: the brain still runs, it just will not remember across visits */ } }
+  // ---- saving: the learned words and facts live in this browser's storage; a file carries them to another device ----
+  const SAVE = { at: 0, ok: null };
+  let embedded = false; try { embedded = window.self !== window.top; } catch (err) { embedded = true; }
+  function save() {
+    if (!mind) return false;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(mind.exportState())); SAVE.at = Date.now(); SAVE.ok = true; return true; }
+    catch (err) { SAVE.ok = false; return false; }               // storage may be unavailable: the brain still runs, it just will not remember across visits
+  }
+  // what comes from a file or from pasted text is checked field by field before the brain takes it in
+  function cleanState(raw) {
+    if (!raw || typeof raw !== 'object' || raw.v !== 1) return null;
+    const word = w => typeof w === 'string' && w.length >= 1 && w.length <= 24 && /^[가-힣A-Za-z0-9@ ]+$/.test(w);
+    const rel = r => typeof r === 'string' && r.length <= 25 && /^¬?[가-힣A-Za-z0-9@ ]+$/.test(r);
+    const num = (x, lo, hi, d) => typeof x === 'number' && isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d;
+    const feats = f => { const o = {}; if (f && typeof f === 'object') for (const k of NS.Lex.FEATS) if (typeof f[k] === 'number' && isFinite(f[k])) o[k] = Math.min(1, Math.max(0, f[k])); return o; };
+    const out = { v: 1, facts: [], words: [], episodes: [], cs: [], bond: num(raw.bond, -5, 50, 0), askedName: !!raw.askedName, age: num(raw.age, 0, 1e9, 0) };
+    if (typeof raw.S === 'number') out.S = num(raw.S, 0, 1, 0.3);
+    for (const w of Array.isArray(raw.words) ? raw.words.slice(0, 3000) : []) {
+      if (!Array.isArray(w) || !word(w[0])) continue;
+      if (w[3] === 'V' || w[3] === 'A') { if (/다$/.test(w[0]) && w[0].length > 1) out.words.push([w[0], feats(w[1]), null, w[3], ['b', 'bo', 'd', 's', 'h', 'reu'].includes(w[4]) ? w[4] : '', word(w[5]) ? w[5] : null]); }
+      else out.words.push([w[0], feats(w[1]), word(w[2]) ? w[2] : null]);
+    }
+    for (const f of Array.isArray(raw.facts) ? raw.facts.slice(0, 1500) : []) if (Array.isArray(f) && word(f[0]) && rel(f[1]) && word(f[2])) out.facts.push([f[0], f[1], f[2], num(f[3], 0, 1, 0.5), num(f[4], 0, 1, 0), num(f[5], 0, 1e6, 1), num(f[6], -1, 1, 0)]);
+    for (const ep of Array.isArray(raw.episodes) ? raw.episodes.slice(-25) : []) if (ep && typeof ep === 'object') out.episodes.push({ who: typeof ep.who === 'string' ? ep.who.slice(0, 12) : '', text: typeof ep.text === 'string' ? ep.text.slice(0, 200) : '', emo: num(ep.emo, -1, 1, 0), kind: typeof ep.kind === 'string' ? ep.kind.slice(0, 16) : 'said', str: num(ep.str, 0, 3, 0.5), cid: word(ep.cid) ? ep.cid : undefined });
+    for (const c of Array.isArray(raw.cs) ? raw.cs.slice(0, 500) : []) if (Array.isArray(c) && word(c[0]) && typeof c[1] === 'number' && isFinite(c[1])) out.cs.push([c[0], Math.min(1, Math.max(-1, c[1]))]);
+    if (raw.rpe && typeof raw.rpe === 'object') out.rpe = { praise: num(raw.rpe.praise, -2, 2, 0.2), insult: num(raw.rpe.insult, -2, 2, -0.1) };
+    return out;
+  }
+  function resetPanels() {
+    $('log').textContent = ''; $('stream').textContent = ''; select(-1);
+    for (const k of ['caf', 'anes', 'psy', 'gabaA']) $('d-' + k).value = 0; for (const k of ['DA', 'HT', 'NE', 'ACh']) $('n-' + k).value = 1; syncDials(); syncButtons();
+  }
+  function importText(txt) {
+    let st = null; try { st = cleanState(JSON.parse(txt)); } catch (err) { st = null; }
+    if (!st) { note('가져오지 못했습니다. 이 뇌에서 내보낸 내용이 아닌 것 같습니다.'); return false; }
+    if (!st.facts.length && !st.words.length) { note('가져올 낱말이나 사실이 들어 있지 않습니다. 지금 기억은 그대로 두었습니다.'); return false; }
+    const had = mem.stats(), hadLearned = had.n - had.innate > 0 || NS.Lex.stats().learned > 0;
+    if (hadLearned) {                                            // nothing already learned is thrown away: the file is added on top
+      let ok = false; try { ok = mind.importState(st, true); } catch (err) { ok = false; }
+      if (!ok) { note('가져오는 중에 문제가 생겼습니다. 지금 기억은 그대로입니다.'); return false; }
+      save(); memory(); note('가져와서 원래 알던 것에 더했습니다. 사실 ' + st.facts.length + '가지, 낱말 ' + st.words.length + '개.'); return true;
+    }
+    NS.Lex.forgetLearned(); let ok = false; try { ok = buildBrain(st); } catch (err) { ok = false; }
+    if (!ok) { NS.Lex.forgetLearned(); buildBrain(null); resetPanels(); memory(); note('가져오는 중에 문제가 생겨서 처음 상태로 돌렸습니다.'); return false; }
+    resetPanels(); save(); memory(); status();
+    note('가져왔습니다. 사실 ' + st.facts.length + '가지와 낱말 ' + st.words.length + '개를 기억합니다.'); return true;
+  }
+  function exportText() { return mind ? JSON.stringify(mind.exportState()) : ''; }
+  function exportFile() {
+    const txt = exportText(); $('carry-text').value = txt;
+    if (embedded) { $('carry').open = true; note('이 화면은 다른 페이지 안에 들어 있어서 파일을 내려받을 수 없습니다. 기억 탭 아래의 글자를 복사해 두세요.'); return; }
+    try {
+      const a = document.createElement('a'), url = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
+      a.href = url; a.download = 'brain-memory-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+      note('배운 것을 파일로 내보냈습니다. 다른 기기에서는 기억 탭의 「파일에서 가져오기」로 불러옵니다.');
+    } catch (err) { $('carry').open = true; note('파일을 만들지 못했습니다. 기억 탭 아래의 글자를 복사해 두세요.'); }
+  }
+  async function copyCarry() {
+    const ta = $('carry-text'); if (!ta.value) ta.value = exportText();
+    let ok = false; try { await navigator.clipboard.writeText(ta.value); ok = true; } catch (err) { try { ta.focus(); ta.select(); ok = document.execCommand('copy'); } catch (e2) { ok = false; } }
+    $('a-copy').textContent = ok ? '복사했습니다' : '직접 길게 눌러 복사하세요'; setTimeout(() => { $('a-copy').textContent = '복사'; }, 2500);
+  }
+  const ago = t => { const s = Math.round((Date.now() - t) / 1000); return s < 5 ? '방금' : s < 60 ? s + '초 전' : s < 3600 ? Math.round(s / 60) + '분 전' : Math.round(s / 3600) + '시간 전'; };
 
   // ---- the loop ----------------------------------------------------------------------------------
   let last = 0;
@@ -4083,6 +5037,21 @@ void main() {
     const fs = Array.from(mem.facts.values()).filter(f => f.src !== 'innate').slice(-30).reverse(), ul = $('facts'); ul.textContent = '';
     if (!fs.length) { const li = document.createElement('li'); li.style.display = 'block'; li.className = 'quiet'; li.textContent = '아직 새로 배운 것이 없습니다. 대화 탭에서 「두리안은 과일이야」처럼 알려 주세요.'; ul.appendChild(li); }
     for (const f of fs) { const li = document.createElement('li'), a = document.createElement('div'), b = document.createElement('div'); a.className = 'f'; a.textContent = NS.Speech.fact(f.s, f.r, f.o); b.className = 'hc'; b.innerHTML = '<span>해마</span><i style="width:' + Math.round(clamp(f.h, 0, 1) * 100) + '%"></i><span>피질</span><i style="width:' + Math.round(clamp(f.c, 0, 1) * 100) + '%"></i>'; li.append(a, b); ul.appendChild(li); }
+    // words: what the lexicon holds, and what was taught in conversation (with the forms the rules give a new verb or adjective)
+    const L = NS.Lex, K = NS.K, ws = L.stats(), fmt = n => n.toLocaleString('ko-KR');
+    $('word-stats').innerHTML = '<div><b>' + fmt(ws.N + ws.V + ws.A) + '</b><span>처음부터 아는 낱말</span></div><div><b>' + fmt(ws.learned) + '</b><span>새로 배운 낱말</span></div><div><b>' + fmt(ws.forms) + '</b><span>알아듣는 낱말 꼴</span></div>';
+    $('word-note').textContent = '명사 ' + fmt(ws.N) + ' · 동사 ' + fmt(ws.V) + ' · 형용사 ' + fmt(ws.A) + '. 부사 ' + ws.ADV + '개와 조사·대명사 같은 기능어 ' + ws.func + '개는 따로 셉니다. 「먹어, 먹었어, 먹는」 같은 꼴은 외운 것이 아니라 활용 규칙으로 만듭니다.';
+    const wl = $('words'); wl.textContent = ''; const CLS = { b: 'ㅂ 불규칙', bo: 'ㅂ 불규칙', d: 'ㄷ 불규칙', s: 'ㅅ 불규칙', h: 'ㅎ 불규칙', reu: '르 불규칙' };
+    const taught = Array.from(L.concepts.values()).filter(c => c.learned && !c.derived && c.cid.indexOf(' ') < 0).slice(-40).reverse();
+    if (!taught.length) { const li = document.createElement('li'); li.className = 'quiet'; li.textContent = '아직 새로 배운 낱말이 없습니다. 「토끼는 깡충거려」처럼 모르는 동사를 써 보세요. 기본형을 스스로 찾아냅니다.'; wl.appendChild(li); }
+    for (const c of taught) {
+      const li = document.createElement('li'), b = document.createElement('b'), sm = document.createElement('small'); b.textContent = c.cid;
+      if (c.stem != null) { let fm = []; try { fm = [K.inf(c.stem, c.cls), K.past(c.stem, c.cls) + '어', K.adnom(c.stem, c.cls, c.pos)]; } catch (err) { fm = []; } sm.textContent = (c.pos === 'A' ? '형용사' : '동사') + (c.cls ? ' · ' + CLS[c.cls] : '') + (fm.length ? ' · ' + fm.join(', ') : ''); }
+      else sm.textContent = '명사' + (c.parent ? ' · ' + c.parent + '의 한 가지' : '');
+      li.append(b, sm); wl.appendChild(li);
+    }
+    const ss = $('save-state'); ss.className = 'quiet' + (SAVE.ok === false ? ' bad' : '');
+    ss.textContent = SAVE.ok === false ? '이 브라우저가 저장소를 막아 두어서 자동 저장이 안 됩니다. 창을 닫기 전에 아래에서 내보내 주세요.' : '배운 낱말과 사실은 이 기기의 브라우저에 자동으로 저장되고, 다시 열면 이어집니다.' + (SAVE.at ? ' 마지막 저장: ' + ago(SAVE.at) + '.' : '');
     const la = mem.lastActive; C.assembly($('asm'), la);
     $('asm-cap').textContent = la.fact ? '가장 최근에 떠올린 사실: ' + NS.Speech.fact(la.fact[0], la.fact[1], la.fact[2]) + '. 역할 영역마다 512개 가운데 14개 뉴런이 켜졌고, 해마 색인 뉴런 ' + la.H.length + '개와 피질 쪽 ' + la.C.length + '개가 함께 점화했습니다.' : '낱말 하나는 512개 가운데 14개 뉴런의 조합으로 저장됩니다. 무언가를 물어보면 여기에 켜진 집합이 보입니다.';
   }

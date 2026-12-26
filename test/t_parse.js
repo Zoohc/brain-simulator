@@ -1,4 +1,4 @@
-['util', 'korean', 'systems', 'lexicon', 'parse'].forEach(f => require('../src/' + f + '.js'));
+['util', 'korean', 'systems', 'vocab', 'lexicon', 'parse'].forEach(f => require('../src/' + f + '.js'));
 const NS = globalThis.NS; NS._data = require('../out/braindata.json');
 const show = (s) => {
   const fr = NS.Parse.parse(s);

@@ -226,6 +226,19 @@ th{font-weight:600;border-bottom:1px solid var(--line)}
 #facts .f{font:16px/1.4 var(--serif)}
 .hc{display:grid;grid-template-columns:2.6em 1fr;gap:3px 6px;font-size:11px;color:var(--ink2);align-items:center}
 .hc i{display:block;height:6px;border-radius:0 3px 3px 0;background:var(--stain)}
+#word-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 4px}
+#word-stats div{border-top:2px solid var(--ink);padding-top:6px}
+#word-stats b{display:block;font:600 24px/1.1 var(--serif);font-variant-numeric:tabular-nums}
+#word-stats span{font-size:12.5px;color:var(--ink2)}
+#words{list-style:none;margin:8px 0;padding:0}
+#words li{padding:7px 0;border-bottom:1px solid var(--line)}
+#words li b{font:600 16px var(--serif);margin-right:8px}
+#words li small{color:var(--ink2);font-size:12.5px}
+#save-state{margin:4px 0 2px}
+#save-state.bad{color:var(--bad)}
+#carry{margin:6px 0}
+#carry summary{cursor:pointer;color:var(--ink2);font-size:13.5px;padding:6px 0;min-height:32px}
+#carry textarea{display:block;width:100%;min-height:92px;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:8px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
 #asm{display:block;width:100%;height:120px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
 #stream{list-style:none;margin:8px 0;padding:0;font:15px/1.5 var(--serif)}
 #stream li{padding:4px 0}
@@ -239,9 +252,27 @@ th{font-weight:600;border-bottom:1px solid var(--line)}
   <h2>지금 켜진 뉴런 집합</h2>
   <p class="quiet" id="asm-cap">낱말 하나는 512개 가운데 14개 뉴런의 조합으로 저장됩니다.</p>
   <canvas id="asm" role="img" aria-label="활성 뉴런 집합"></canvas>
+  <h2>낱말</h2>
+  <div id="word-stats"></div>
+  <p class="quiet" id="word-note"></p>
+  <ul id="words"></ul>
   <h2>머릿속 흐름</h2>
   <p class="quiet">말로 내뱉지 않은 생각, 잠든 사이의 재생과 꿈입니다.</p>
   <ul id="stream"></ul>
+  <h2>저장</h2>
+  <p id="save-state" class="quiet" role="status"></p>
+  <div class="row">
+    <button class="btn" id="a-save">지금 저장</button>
+    <button class="btn" id="a-export">파일로 내보내기</button>
+    <button class="btn" id="a-import">파일에서 가져오기</button>
+    <input type="file" id="f-import" accept="application/json,.json" hidden>
+  </div>
+  <details id="carry">
+    <summary>파일 없이 옮기기 (복사해서 붙여넣기)</summary>
+    <label class="quiet" for="carry-text">「내용 보기」를 누르면 배운 것이 글자로 나옵니다. 다른 기기에서는 그 글자를 여기에 붙여넣고 「붙여넣은 내용 가져오기」를 누르세요.</label>
+    <textarea id="carry-text" spellcheck="false" autocomplete="off"></textarea>
+    <div class="row"><button class="btn" id="a-show">내용 보기</button><button class="btn" id="a-copy">복사</button><button class="btn" id="a-paste">붙여넣은 내용 가져오기</button></div>
+  </details>
   <div class="row"><button class="btn" id="a-forget">배운 것 모두 지우기</button></div>
 </section>
 
@@ -260,10 +291,20 @@ th{font-weight:600;border-bottom:1px solid var(--line)}
     <li>조절계: 도파민, 세로토닌, 노르아드레날린, 아세틸콜린 핵과 수면 스위치. 약물은 PET로 잰 수용체 지도에 비례해 영역별로 다르게 듣습니다.</li>
     <li>기억: 낱말마다 드문드문 켜지는 뉴런 집합, 해마 색인층, 헵 학습 시냅스, 수면 중 재생.</li>
     <li>언어: 한국어 형태소 분석과 격틀 해석, 문장 생성까지 모두 규칙과 뉴런 집합으로 합니다.</li>
+    <li>낱말: <span id="ev-words">명사, 동사, 형용사 약 3천 개</span>. 낱말마다 품사와 활용 부류(규칙, ㅂ·ㄷ·ㅅ·ㅎ·르 불규칙)가 붙어 있고, 조사는 앞말의 받침에 맞춰 고릅니다. 「먹어, 먹었어, 먹는」 같은 활용형은 외워 둔 것이 아니라 활용 규칙으로 만듭니다. 「청소하다」처럼 명사에 「하다」가 붙는 동사도 규칙으로 만듭니다.</li>
   </ul>
 
   <h2>언어 모델을 쓰지 않습니다</h2>
-  <p>이 페이지는 뇌 데이터 파일 하나를 읽은 뒤로는 어떤 서버에도 접속하지 않습니다. 대답은 이 기기 안에서 낱말 뉴런 집합이 해마와 피질 시냅스를 거쳐 다른 집합을 불러내는 방식으로 만들어집니다. 그래서 아는 낱말이 850개쯤이고, 가르쳐 주지 않은 것은 모른다고 합니다. 대답 아래의 「어떻게 답했나」를 펼치면 거친 경로가 보입니다.</p>
+  <p>이 페이지는 뇌 데이터 파일 하나를 읽은 뒤로는 어떤 서버에도 접속하지 않습니다. 대답은 이 기기 안에서 낱말 뉴런 집합이 해마와 피질 시냅스를 거쳐 다른 집합을 불러내는 방식으로 만들어집니다. 그래서 아는 낱말이 3천 개쯤이고, 가르쳐 주지 않은 것은 모른다고 합니다. 대답 아래의 「어떻게 답했나」를 펼치면 거친 경로가 보입니다.</p>
+
+  <h2>새 낱말을 배우는 방법</h2>
+  <ul>
+    <li>모르는 명사를 들으면 무엇인지 되묻고, 「두리안은 과일이야」처럼 알려 주면 갈래와 함께 기억합니다.</li>
+    <li>모르는 동사나 형용사를 들으면 활용 규칙을 거꾸로 적용해 기본형을 찾습니다. 「깡충거려」에서 「깡충거리다」를, 「뒹굴었어」에서 「뒹굴다」를 찾아 새 낱말로 올리고, 그 뒤로는 「깡충거렸어, 깡충거리는」 같은 다른 활용형도 알아듣고 직접 만들어 씁니다.</li>
+    <li>「깡충거리다는 뛰다와 비슷한 말이야」처럼 아는 낱말에 기대어 뜻을 알려 줄 수 있습니다.</li>
+    <li>배운 낱말과 사실은 이 기기에 자동으로 저장되고, 기억 탭에서 파일로 내보내 다른 기기로 옮길 수 있습니다.</li>
+  </ul>
+  <p class="quiet">기본형을 틀리게 짐작할 수도 있습니다. 「키워」가 「키우다」인지 「킵다」인지는 모양만으로는 알 수 없어서, 목적어가 있으면 동사로, 없으면 형용사로 봅니다.</p>
 
   <h2>실제 뇌와 맞춰 본 결과</h2>
   <ul>

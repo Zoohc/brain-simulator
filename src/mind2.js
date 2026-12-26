@@ -9,6 +9,7 @@
   const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
   const first = (fr, ...roles) => { for (const r of roles) if (fr.args[r] && fr.args[r].length) return fr.args[r][0]; return null; };
   const NATIVE = ['하나', '둘', '셋', '넷', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
+  const MOODN = new Set(['기분', '느낌', '마음', '컨디션']);
 
   // referent of a noun phrase -> concept id (learning unknown words on the way)
   M.resolve = function (np) {
@@ -17,6 +18,7 @@
     if (np.head === 'THIS' || np.head === 'THAT') return this.wm.topic;
     if (np.head === '?' || np.q) return null;
     if (np.num != null && !np.unk) return String(np.num) + (np.cnt || '');
+    if (np.compound && !L.concepts.has(np.head)) { const b = L.concepts.get(np.base); const c = L.learn(np.head, 'N', Object.assign({}, b ? b.f : {}, { spa: 0.9 })); c.parent = '위치'; c.compound = true; return np.head; }
     if (np.unk && !L.get(np.head)) { L.learn(np.head, 'N', {}); this._newWords.push(np.head); }
     return np.head;
   };
@@ -54,11 +56,18 @@
         else if (X && S2 && X !== S2) add(this.resolve(X), '있다', this.resolve(S2), neg);
         else if (X && B && X !== B) add(this.resolve(X), '있다', this.resolve(B), neg);
         else if (!X && S2 && B) add(this.resolve(B), '있다', this.resolve(S2), neg);
+      } else if (PSYCH[fr.pred] && S2 && MOODN.has(S2.head) && (!T || T.head === 'USER' || T.head === 'SELF')) {
+        add(T && T.head === 'SELF' ? SELF : USER, '기분', fr.pred, fr.neg);       // "나는 기분이 좋아"
+      } else if (PSYCH[fr.pred] && T && S2 && T !== S2 && !S2.q && !T.q && !this.animate(T)) {
+        add(this.resolve(T), this.resolve(S2), fr.pred, fr.neg);                 // "사과는 맛이 좋아": a property of the apple, not a liking
       } else if (PSYCH[fr.pred]) {
         const exp = T || (B && S2 ? B : null), th = S2 || (exp !== B ? B : null) || first(fr, 'OBJ');
         if (exp && th && exp !== th) add(this.resolve(exp), PSYCH[fr.pred], this.resolve(th), fr.neg);
         else if (!exp && th) add(USER, PSYCH[fr.pred], this.resolve(th), fr.neg);
         else if (exp) adjProp(this.resolve(exp), fr.pred, fr.neg);
+      } else if (T && S2 && T !== S2 && !S2.q && !T.q && !S2.poss) {
+        // double-subject sentence: "코끼리는 코가 길어", "사과는 맛이 좋아" -> the second noun names the part or aspect
+        const part = this.resolve(S2); add(this.resolve(T), part === '색깔' ? '색' : part, pc.value || fr.pred, fr.neg);
       } else {
         const X = T || S2 || B; const s = X ? this.resolve(X) : USER;
         if (X && X.poss) add(this.resolve(X.poss), X.head, pc.value || fr.pred, fr.neg); else adjProp(s, fr.pred, fr.neg);
@@ -73,7 +82,12 @@
       } else {
         const s = X ? this.resolve(X) : USER, O = OBJ || bares[0] || null;
         const rel = fr.want ? '원하다' : fr.pred;
-        if (O) add(s, rel, this.resolve(O), fr.neg);
+        const T2 = first(fr, 'TOP', 'TOPX'), S2 = first(fr, 'SUB');
+        if (!O && !LOC && T2 && S2 && T2 !== S2 && !S2.q && !T2.q && !fr.want) {
+          if (S2.pron) add(this.resolve(S2), rel, this.resolve(T2), fr.neg);       // "사과는 내가 먹었어": the topic is the object
+          else add(this.resolve(T2), this.resolve(S2), fr.pred, fr.neg);           // "두리안은 냄새가 나", "코끼리는 코가 움직여"
+        }
+        else if (O) add(s, rel, this.resolve(O), fr.neg);
         else if (LOC && Sp.LOCV.has(fr.pred)) add(s, fr.pred, this.resolve(LOC), fr.neg);
         else if (LOC && fr.pred === '있다') add(s, '위치', this.resolve(LOC), fr.neg);
         else if (fr.want) add(s, '원하다', fr.pred, fr.neg);
@@ -94,7 +108,14 @@
   };
 
   // ---- small generators ----------------------------------------------------------------------
-  M.sayFact = function (f, opt) { return Sp.fact(f.s, f.r, f.o, opt); };
+  M.fact = function (s, r, o, opt) { return Sp.fact(s, r, o, this._can ? Object.assign({ can: true }, opt || {}) : opt); };
+  M.sayFact = function (f, opt) { return this.fact(f.s, f.r, f.o, opt); };
+  M.ans = function (s, r, o, slot) { return Sp.answer(s, r, o, slot, this._can ? { can: true } : null); };
+  // can this referent have likes and feelings?  (decides "X는 Y가 좋아": a liking, or a property of X)
+  M.animate = function (np) {
+    if (!np) return false; if (np.pron) return true; const c = L.concepts.get(np.head); if (!c) return false;
+    return ['person', 'family', 'job', 'animal', 'bird', 'fish', 'insect', 'being'].includes(c.cat) || (c.f.soc || 0) >= 0.6 || (c.f.ani || 0) >= 0.6 || this.userName() === np.head || this.myName() === np.head;
+  };
   M.describe = function (cid, max) {
     const res = this.recall({ s: cid }, max || 3), parts = res.map(f => this.sayFact(f));
     return { res, text: parts.join('. ') };
@@ -155,12 +176,52 @@
     return { ans: null, chain: [] };
   };
 
+  // ---- a word the lexicon does not have, in predicate position ------------------------------------
+  // Its dictionary form is recovered by running the conjugation rules backwards (Lex.guessPred); nothing is looked up.
+  const CLSNAME = { b: 'ㅂ 불규칙', bo: 'ㅂ 불규칙', d: 'ㄷ 불규칙', s: 'ㅅ 불규칙', h: 'ㅎ 불규칙', reu: '르 불규칙' };
+  M.guessNewPred = function (fr) {
+    const toks = fr.toks; if (!toks.length) return null;
+    const e = toks[toks.length - 1].e, last = toks.filter(t => t.e === e);
+    const hasObj = fr.nps.some(n => n.role === 'OBJ' && n.e !== e), degree = fr.advs.some(a => ['very', 'really', 'little', 'much', 'more', 'most', 'quite'].includes(a));
+    // (1) unknown root + 하다: "말랑해", "뒤척뒤척해"
+    if (fr.pred && fr.predTok && fr.predTok.lightNoun && fr.pred.endsWith('하다') && !L.get(fr.pred) && fr.predTok.e === e) {
+      const base = fr.predTok.lightNoun; if (/^[가-힣]{1,6}$/.test(base) && !L.concepts.has(base)) return { lemma: fr.pred, cls: '', pos: hasObj ? 'V' : 'A' };
+      return null;
+    }
+    // (2) the whole last word is unknown
+    if (fr.pred || last.length > 2 || last[0].pos !== 'UNK') return null;
+    if (last.length === 2 && !(last[1].pos === 'J' && last[1].role === 'POL')) return null;
+    const args = fr.nps.filter(n => n.e !== e && !n.q); if (!args.length) return null;                 // a predicate needs something to be about
+    if (args.some(n => n.head === '이름' || n.head === 'THIS' || n.head === 'THAT')) return null;          // "이건 타워", "내 이름은 다해": a noun is being given
+    const w = last[0].s, plainEnd = f => !f.tag && !f.m && !f.c && !f.n && !f.a && !f.dict;            // statements only: 해체, past, future, -ㄴ다, -ㅂ니다
+    const all = L.guessPred(w).filter(g => plainEnd(g.f)); if (all.some(g => L.concepts.has(g.lemma))) return null;   // a form of a word it already has
+    const cands = all.filter(g => g.stem !== w || hasObj);
+    if (!cands.length) return null;
+    // 키워 / 귀여워: X우다 (a verb) or Xㅂ다 (an adjective)?  An object decides.
+    const b = cands.find(g => g.cls === 'b' || g.cls === 'bo'), u = cands.find(g => g.cls === '' && /우$/.test(g.stem));
+    const g = b && u ? (hasObj ? u : b) : cands[0];
+    const adj = !hasObj && (g.cls === 'b' || g.cls === 'bo' || g.cls === 'h' || degree || (g.lemma.endsWith('하다') && !L.concepts.has(g.lemma.slice(0, -2))));   // 귀여워, 동그래, 쫀득해
+    return { lemma: g.lemma, cls: g.cls, pos: adj ? 'A' : 'V' };
+  };
+  // "X다는 Y다와 비슷한 말이야" / "X다는 Y다는 뜻이야": a new predicate defined through one that is known
+  M.definePred = function (x, y) {
+    const yc = L.concepts.get(y); if (!yc || yc.stem == null) return null;
+    let xc = L.concepts.get(x);
+    if (!xc) {
+      const stem = x.slice(0, -1), lastSyl = stem[stem.length - 1], d = K.dec(lastSyl), jong = K.JONG[d[2]];
+      const cls = stem.endsWith('르') && stem.length > 1 ? 'reu' : yc.pos === 'A' && jong === 'ㅂ' ? 'b' : yc.pos === 'A' && jong === 'ㅎ' && /[ㅏㅓㅑㅕ]/.test(K.JUNG[d[1]]) && stem.length > 1 ? 'h' : '';
+      xc = L.learnPred(x, yc.pos, cls, {}, null);
+    }
+    if (xc.learned) { Object.assign(xc.f, yc.f); xc._pat = null; xc.val = yc.val; xc.aro = yc.aro; if (yc.attr && !xc.attr) xc.attr = yc.attr; }
+    return xc;
+  };
+
   // ---- the central interpreter: frame -> plan {say, trace} --------------------------------------
   M.understand = function (fr) {
     const tr = { ops: [], steps: [] }, plan = { say: null, trace: tr };
     const say = t => { plan.say = plan.say ? plan.say + ' ' + t : t; return plan; };
     const sys = this.sys, aff = this.readAffect(), f = this.fn();
-    this._newWords = [];
+    this._newWords = []; this._can = !!fr.can;
     const text = fr.text;
     // --- "what can you do?": self-knowledge, reported from the medial prefrontal self model ---
     { const sn = fr.nps.find(n => n.role === 'TOP' || n.role === 'SUBJ');
@@ -174,20 +235,54 @@
         return say(this.thought ? this.thought + '. 그런 생각을 하고 있었어.' : '아무 생각 없었어. 그냥 쉬고 있었어.'), plan;
       } }
     // --- arithmetic (exact for memorised single-digit facts, approximate otherwise: Dehaene's triple-code model) ---
-    const am = text.match(/(\d+)\s*(더하기|\+|빼기|-|곱하기|x|X|\*|×)\s*(\d+)/);
+    const NW = '(\\d+|[영공일이삼사오육칠팔구십백천]+|하나|둘|셋|넷|다섯|여섯|일곱|여덟|아홉|열)';
+    const am0 = text.match(new RegExp(NW + '\\s*(?:에서|에)?\\s*(더하기|\\+|빼기|-|곱하기|x|X|\\*|×|나누기|÷|/)\\s*' + NW));
+    const numOf = w => { if (/^\d+$/.test(w)) return +w; const nat = NATIVE.indexOf(w); if (nat >= 0) return nat + 1; let total = 0, cur = 0; for (const ch of w) { const d = '영공일이삼사오육칠팔구'.indexOf(ch); if (d >= 0) cur = d === 0 || d === 1 ? 0 : d - 1; else if (ch === '십') { total += (cur || 1) * 10; cur = 0; } else if (ch === '백') { total += (cur || 1) * 100; cur = 0; } else if (ch === '천') { total += (cur || 1) * 1000; cur = 0; } } return total + cur; };
+    const am = am0 && [am0[0], numOf(am0[1]), am0[2], numOf(am0[3])];
+    if (am && /나누기|÷|\//.test(am[2]) && am[3] === 0) { this.drive('inferiorparietal', 1.0); return say('0으로는 나눌 수 없어.'), plan; }
     if (am) {
-      const a = +am[1], b = +am[3], op = am[2]; let v = /더하기|\+/.test(op) ? a + b : /빼기|-/.test(op) ? a - b : a * b;
+      const a = +am[1], b = +am[3], op = am[2]; let v = /더하기|\+/.test(op) ? a + b : /빼기|-/.test(op) ? a - b : /나누기|÷|\//.test(op) ? Math.round(a / b * 10) / 10 : a * b;
       this.drive('inferiorparietal', 1.2); this.drive('superiorparietal', 1.0); this.drive('L_supramarginal', 0.6);
       const ips = this.integ('inferiorparietal') * this.integ('superiorparietal');
-      if (a <= 9 && b <= 9 && ips > 0.5) return say(v + '.'), tr.steps.push('두정엽(IPS)·언어 기억: 암기된 연산 인출'), plan;
+      const small = /곱하기|x|X|\*|×/.test(op) ? a <= 9 && b <= 9 : /나누기|÷|\//.test(op) ? b <= 9 && a <= 81 && a % b === 0 : a <= 20 && b <= 20;   // facts a child knows by heart
+      if (small && ips > 0.5) return say(v + '.'), tr.steps.push('두정엽(IPS)·언어 기억: 암기된 연산 인출'), plan;
       const est = Math.round(v * (1 + 0.12 * (this.rng() + this.rng() - 1) / Math.max(0.3, ips)));
       tr.steps.push('두정엽(IPS): 근사 수 감각'); return say('대략 ' + est + '쯤? 큰 수는 어림으로만 돼.'), plan;
+    }
+    // --- "X다는 Y다와 비슷한 말이야", "X다는 Y다는 뜻이야": a predicate explained through another one ---
+    { const dm = text.replace(/["'“”‘’]/g, '').match(/^\s*([가-힣]{1,7}다)(?:는|란|라는 말은|라는 건)\s+([가-힣]{1,7}다)(?:(?:와|랑|하고|과)\s*(?:같은|비슷한|똑같은)\s*(?:뜻|말|의미)|(?:는|란|라는)\s*(?:뜻|말|의미))/);
+      if (dm && dm[1] !== dm[2] && f.lexicon > 0.3) {
+        const yc = L.concepts.get(dm[2]), had = L.concepts.has(dm[1]);
+        if (yc && yc.stem != null) {
+          const xc = this.definePred(dm[1], dm[2]); if (this.expect && this.expect.type === 'meaning') this.expect = null;
+          if (xc) { tr.ops.push(this.learn(dm[1], '뜻', dm[2])); this.appraise('novel', 0.6); this.drive('L_middletemporal', 0.9); this.drive('L_parstriangularis', 0.7);
+            tr.steps.push('좌측 중측두이랑·하전두이랑: 아는 낱말에 기대어 새 낱말의 뜻을 등록 (' + (xc.pos === 'A' ? '형용사' : '동사') + (xc.cls ? ', ' + CLSNAME[xc.cls] : '') + ')');
+            return say('"' + dm[1] + '"' + (K.hasBatchim(dm[1]) ? '은' : '는') + ' "' + dm[2] + '"' + (K.hasBatchim(dm[2]) ? '과' : '와') + ' 비슷한 말이구나. ' + (had ? '알았어.' : '새로 배웠어.')), plan; }
+        }
+      } }
+    // --- a verb or adjective heard for the first time: recover the dictionary form, register it, then read the sentence again ---
+    if (!fr._retry && f.lexicon > 0.3 && !(this.expect && this.expect.type === 'name' && this.core.t < this.expect.until)) {
+      const g = this.guessNewPred(fr);
+      if (g) {
+        L.learnPred(g.lemma, g.pos, g.cls, {}, null); this.appraise('novel', 0.8);
+        this.drive('L_parsopercularis', 1.0); this.drive('L_middletemporal', 0.8); this.drive('hippocampus', 0.6);
+        const fr2 = NS.Parse.parse(fr.heard || fr.text); fr2.text = fr.text; fr2.heard = fr.heard; fr2._retry = true;
+        const keep = this.expect; this.expect = null;
+        const p2 = this.understand(fr2), newW = this._newWords.slice();
+        p2.trace.steps.unshift('브로카 영역: 활용 규칙을 거꾸로 적용 → 기본형 "' + g.lemma + '" (' + (g.pos === 'A' ? '형용사' : '동사') + (g.cls ? ', ' + CLSNAME[g.cls] : '') + ')을 새 낱말로 등록');
+        p2.trace.ops.unshift({ op: 'word', word: g.lemma, pos: g.pos });
+        p2.say = '"' + g.lemma + '"… 처음 듣는 말이야. ' + (p2.say || '');
+        if (!this.expect) { this.expect = { type: 'meaning', word: g.lemma, until: this.core.t + 60 }; p2.say += ' 그런데 "' + g.lemma + '"' + (K.hasBatchim(g.lemma) ? '은' : '는') + ' 무슨 뜻이야?'; }
+        else if (!this.expect && keep) this.expect = keep;
+        this._newWords = newW;
+        return p2;
+      }
     }
     // --- nothing intelligible ---
     if (fr.act === 'laugh') { this.appraise('reward', 0.3, text); return say(aff.val > -0.2 ? this.pick(['ㅎㅎ', '히히', 'ㅎㅎ 뭐가 웃겨?']) : '…왜 웃어?'), plan; }
     if (fr.act === 'cry') { this.drive('insula', 0.8); return say(this.pick(['왜 울어? 괜찮아?', '무슨 일 있어?'])), plan; }
     if (fr.act === 'huh' || fr.act === 'empty') return say(this.pick(['응?', '뭐라고?'])), plan;
-    const nNP = fr.nps.length, pc = L.get(fr.pred), S = subjectNP(fr, fr.predNP), sRef = S ? this.resolve(S) : null;
+    let pc = L.get(fr.pred); const nNP = fr.nps.length, S = subjectNP(fr, fr.predNP), sRef = S ? this.resolve(S) : null;
     const objNP = first(fr, 'OBJ') || otherNP(fr, S, 'BARE'), oRef = objNP ? this.resolve(objNP) : null;
     const aboutSelf = sRef === SELF || (!S && fr.isQuestion), toSelf = sRef === SELF || oRef === SELF;
     const hasContent = fr.toks.some(t => t.pos === 'N' || t.pos === 'V' || t.pos === 'A' || t.pos === 'UNK' || t.pos === 'Q' || t.pos === 'NUM');
@@ -203,8 +298,20 @@
       }
       if (ex.type === 'define' && !fr.isQuestion) {
         const P = fr.cop ? fr.predNP : (!fr.pred && nNP === 1 ? fr.nps[0] : null);
-        if (P && (!S || sRef === ex.word) && P.head !== '?') { const o = this.resolve(P); this.expect = null; if (o && o !== ex.word) { const oc = L.get(o); const w = L.get(ex.word); if (w && oc) Object.assign(w.f, oc.f), w._pat = null, w.val = oc.val, w.parent = o; tr.ops.push(this.learn(ex.word, oc && oc.cat === 'color' ? '색' : '이다', o)); return say(this.pick(['아, ', '']) + Sp.fact(ex.word, '이다', o) + '. ' + this.pick(['알았어', '새로 배웠어', '기억할게']) + '.'), plan; } }
+        if (P && (!S || sRef === ex.word) && P.head !== '?') { const o = this.resolve(P); this.expect = null; if (o && o !== ex.word) { const oc = L.get(o); const w = L.get(ex.word); if (w && oc) Object.assign(w.f, oc.f), w._pat = null, w.val = oc.val, w.parent = o; tr.ops.push(this.learn(ex.word, oc && oc.cat === 'color' ? '색' : '이다', o)); return say(this.pick(['아, ', '']) + this.fact(ex.word, '이다', o) + '. ' + this.pick(['알았어', '새로 배웠어', '기억할게']) + '.'), plan; } }
         if (fr.pred === '모르다' || (fr.intj.includes('no') && !hasContentBeyondIntj(fr))) { this.expect = null; return say('그렇구나. 나도 몰라.'), plan; }
+      }
+      if (ex.type === 'meaning') {
+        this.expect = null;
+        // only a reply that is about the word counts as its explanation ("뛰는 거야", "뛰다랑 비슷해"); a sentence with its own topic does not
+        const ownTopic = fr.nps.some(n => ['TOP', 'SUB', 'TOPX'].includes(n.role) && n.head !== ex.word && !['THIS', 'THAT', '뜻', '말', '의미', '것', '거'].includes(n.head));
+        if (!fr.isQuestion && !ownTopic) {
+          if (fr.pred === '모르다' || (fr.intj.includes('no') && !hasContentBeyondIntj(fr))) return say('그렇구나. 그럼 말만 기억해둘게.'), plan;
+          const skip = new Set(['하다', '이다', '같다', '비슷하다', '그렇다', '있다', '되다', '말하다', ex.word]);
+          const cand = fr.toks.filter(t => (t.pos === 'V' || t.pos === 'A') && t.cid && !skip.has(t.cid)).map(t => t.cid).concat(fr.nps.flatMap(n => n.mods || []).filter(m => !skip.has(m)));
+          const y = cand.find(c => { const cc = L.concepts.get(c); return cc && cc.stem != null && !cc.learned; });
+          if (y && this.definePred(ex.word, y)) { tr.ops.push(this.learn(ex.word, '뜻', y)); this.drive('L_middletemporal', 0.9); tr.steps.push('좌측 중측두이랑: 아는 낱말에 기대어 새 낱말의 뜻을 등록'); return say('아, "' + ex.word + '"' + (K.hasBatchim(ex.word) ? '은' : '는') + ' "' + y + '"' + (K.hasBatchim(y) ? '과' : '와') + ' 비슷한 말이구나. 기억할게.'), plan; }
+        }
       }
       if (ex.type === 'mood') this.expect = null;
       if (ex.type === 'mood' && !fr.isQuestion && ((fr.intj.length && ['yes', 'no', 'hmm'].includes(fr.intj[0]) && !fr.pred) || (pc && pc.attr === '기분' && (!S || sRef === USER)) || ((fr.pred === '좋다' || fr.pred === '그렇다') && (!S || sRef === USER)))) {
@@ -312,6 +419,31 @@
         return say(ep ? '응. 네가 "' + ep.text + '"라고 했던 게 기억나.' : '아직 기억할 만한 일이 없어.'), plan;
       }
       if (P === '하다' && fr.nps.some(n => n.head === '이야기') && fr.tense === 'p') { const tp = Array.from(new Set(this.recentConcepts.map(c => c.cid))).filter(c => L.get(c) && L.get(c).pos === 'N').slice(-3); return say(tp.length && f.hippo > 0.3 ? tp.map(Sp.noun).join(', ') + ' 얘기를 했어.' : '잘 기억이 안 나.'), plan; }
+      // "코끼리는 코가 어때?" / "고양이는 어때?": qualities of a thing (optionally of one part or aspect of it)
+      if (P === '어떻다' && S && sRef && sRef !== SELF && sRef !== USER && !S.q && !MOODN.has(S.head)) {
+        const T0 = first(fr, 'TOP', 'TOPX'), S0 = first(fr, 'SUB'); this.wm.topic = sRef;
+        if (T0 && S0 && T0 !== S0 && !S0.q) {
+          const whole = this.resolve(T0), part = this.resolve(S0), rel = part === '색깔' ? '색' : part; this.wm.lastQuery = { s: whole, r: rel };
+          const { res, chain } = this.recallInherit(whole, rel);
+          if (res.length) return tr.ops.push({ op: 'recall', f: res[0] }), this.wm.lastAnswer = { s: whole, chain }, say(this.sayFact({ s: whole, r: res[0].r, o: res[0].o }) + '.'), plan;
+          return tr.ops.push({ op: 'recall', fail: true }), say(this.pick(['그건 몰라.', '그건 아직 몰라. 알려줘.'])), plan;
+        }
+        const isQual = x => { const oc = L.get(x.o); return x.r !== '이다' && x.r[0] !== '¬' && oc && (oc.pos === 'A' || oc.adjStem || oc.cat === 'color'); };
+        let res = this.recall({ s: sRef }, 8).filter(isQual), chain = [];
+        if (!res.length) for (const r0 of ['평가', '성질', '성격', '기분', '크기', '색', '맛']) { const g = this.recallInherit(sRef, r0); if (g.res.length && g.res.some(isQual)) { res = g.res.filter(isQual); chain = g.chain; break; } }
+        if (res.length) { tr.ops.push({ op: 'recall', f: res[0] }); this.wm.lastAnswer = { s: sRef, chain }; const pre = chain.length ? Sp.top(sRef) + ' ' + Sp.noun(chain[chain.length - 1]) + (K.hasBatchim(Sp.noun(chain[chain.length - 1])) ? '이니까, ' : '니까, ') : ''; return say(pre + (chain.length ? this.ans(res[0].s, res[0].r, res[0].o, 'o') : res.slice(0, 2).map(x => this.sayFact({ s: sRef, r: x.r, o: x.o })).join('. ')) + '.'), plan; }
+        const d = this.describe(sRef, 2); if (d.text) return say(d.text + '.'), plan;
+      }
+      // "코끼리는 뭐가 길어?": which part or aspect of the topic has that quality
+      if (q && q.np && q.role === 'SUB' && pc && pc.stem != null && P !== '이다' && P !== '있다' && P !== '없다') {
+        const T0 = first(fr, 'TOP', 'TOPX', 'LOC');
+        if (T0 && T0 !== q.np && !T0.q && !(PSYCH[P] && this.animate(T0))) {
+          const whole = this.resolve(T0), val = pc.value || P, generic = new Set(['성질', '행동', pc.attr || '']);
+          const res = this.recall({ s: whole, o: val }, 6).filter(x => x.r[0] !== '¬' && !generic.has(x.r) && L.get(x.r) && L.get(x.r).pos === 'N');
+          if (res.length) return tr.ops.push({ op: 'recall', f: res[0] }), this.wm.topic = whole, say(res.slice(0, 2).map(x => this.sayFact(x)).join('. ') + '.'), plan;
+          return tr.ops.push({ op: 'recall', fail: true }), say(this.pick(['그건 몰라.', '떠오르는 게 없어.'])), plan;
+        }
+      }
       // why
       if (q && q.type === 'why') {
         if (!P || INTRO.has(P) || P === '그렇다' || P === '어떻다' || L.get(P) && L.get(P).attr === '기분' || P === '울다' || P === '웃다') { const c = this.causeText(aff.label); return say(c ? c + '.' : '그냥. 특별한 이유는 없어.'), plan; }
@@ -375,9 +507,15 @@
           this.wm.topic = sRef;
           let rel = PN.which && PN.head !== '?' && (ATTRN.has(PN.head) || (L.get(PN.head) && L.get(PN.head).cat === 'attr')) ? (PN.head === '색깔' ? '색' : PN.head) : PN.q === 'where' ? '위치' : '이다';
           this.wm.lastQuery = { s: sRef, r: rel };
+          if (rel === '이다' && PN.which && PN.head && PN.head !== '?' && L.concepts.has(PN.head)) {
+            const kind = PN.head, isKind = o => { let c = o, n = 0; while (c && n++ < 5) { if (c === kind) return true; c = (L.concepts.get(c) || {}).parent; } return false; };
+            const hit = this.recall({ s: sRef, r: '이다' }, 8).find(x => x.o !== kind && isKind(x.o));
+            if (hit) return tr.ops.push({ op: 'recall', f: hit }), this.wm.topic = hit.o, say(this.sayFact(hit) + '.'), plan;
+            if (kind !== '것' && kind !== '종류') return tr.ops.push({ op: 'recall', fail: true }), say(this.pick(['그건 몰라.', '그건 아직 몰라.'])), plan;
+          }
           let { res, chain } = this.recallInherit(sRef, rel);
           if (!res.length && rel === '위치') ({ res, chain } = this.recallInherit(sRef, '살다'));
-          if (res.length) { tr.ops.push({ op: 'recall', f: res[0] }); this.wm.lastAnswer = { s: sRef, chain }; const pre = chain.length ? Sp.top(sRef) + ' ' + Sp.noun(chain[chain.length - 1]) + (K.hasBatchim(Sp.noun(chain[chain.length - 1])) ? '이니까, ' : '니까, ') : ''; return say(pre + (chain.length ? Sp.answer(res[0].s, res[0].r, res[0].o, 'o') : this.sayFact({ s: sRef, r: res[0].r, o: res[0].o })) + '.'), plan; }
+          if (res.length) { tr.ops.push({ op: 'recall', f: res[0] }); this.wm.lastAnswer = { s: sRef, chain }; const pre = chain.length ? Sp.top(sRef) + ' ' + Sp.noun(chain[chain.length - 1]) + (K.hasBatchim(Sp.noun(chain[chain.length - 1])) ? '이니까, ' : '니까, ') : ''; return say(pre + (chain.length ? this.ans(res[0].s, res[0].r, res[0].o, 'o') : this.sayFact({ s: sRef, r: res[0].r, o: res[0].o })) + '.'), plan; }
           if (rel === '이다') { const d = this.describe(sRef, 2); if (d.text) return tr.ops.push({ op: 'recall', f: d.res[0] }), say(d.text + '.'), plan; }
           tr.ops.push({ op: 'recall', fail: true });
           const c = L.get(sRef); if (!c || c.learned || this._newWords.includes(sRef)) { this.expect = { type: 'define', word: sRef, until: this.core.t + 60 }; this.appraise('novel', 1); return say(this.pick([Sp.noun(sRef) + '? 처음 듣는 말이야. ' + Sp.sub(sRef) + ' 뭐야?', Sp.top(sRef) + ' 나도 몰라. 알려줘.'])), plan; }
@@ -389,7 +527,15 @@
       const whichNP = P === '있다' && !fr.cop ? fr.nps.find(n => n.which && n.head && n.head !== '?') : null;
       if (whichNP || (q && q.np && (q.role === 'SUB' || q.role === 'BARE') && ((fr.cop && fr.predNP && !fr.predNP.q) || (P === '있다' && (first(fr, 'TOP') || first(fr, 'LOC')))))) {
         const cat = whichNP ? this.resolve(whichNP) : fr.cop ? this.resolve(fr.predNP) : this.resolve(first(fr, 'TOP') || first(fr, 'LOC')), oc = L.get(cat);
-        if (cat) { const res = this.recall({ r: oc && oc.cat === 'color' && cat !== '색' ? '색' : '이다', o: cat }, 5); if (res.length) return tr.ops.push({ op: 'recall', f: res[0] }), say(Sp.cop(res.map(x => Sp.noun(x.s)).join(', ')) + '.' + (res.length >= 5 ? ' 더 있어.' : '')), plan; return say('떠오르는 게 없어.'), plan; }
+        if (cat) {
+          const res = this.recall({ r: oc && oc.cat === 'color' && cat !== '색' ? '색' : '이다', o: cat }, 5); if (res.length) return tr.ops.push({ op: 'recall', f: res[0] }), say(Sp.cop(res.map(x => Sp.noun(x.s)).join(', ')) + '.' + (res.length >= 5 ? ' 더 있어.' : '')), plan;
+          if (P === '있다') {
+            const at = this.recall({ r: '위치', o: cat }, 4).concat(this.recall({ r: '살다', o: cat }, 3)), has = this.recall({ s: cat, r: '있다' }, 4);
+            const names = Array.from(new Set(at.map(x => x.s).concat(has.map(x => x.o)))).slice(0, 5);
+            if (names.length) return tr.ops.push({ op: 'recall', f: at[0] || has[0] }), say(Sp.noun(cat) + '에는 ' + K.withJosa(names.map(Sp.noun).join(', '), '이/가') + ' 있어.'), plan;
+          }
+          return say('떠오르는 게 없어.'), plan;
+        }
       }
       // wh-questions with verbs / adjectives
       if (q && pc && (pc.pos === 'V' || pc.pos === 'A') && P !== '이다') {
@@ -407,7 +553,11 @@
         const { res, chain } = this.recallInherit(who, rel0);
         if (res.length) { tr.ops.push({ op: 'recall', f: res[0] }); this.wm.lastAnswer = { s: who, chain }; this.wm.topic = res[0].o; return say(res.length > 1 ? Sp.top(who) + ' ' + res.map(x => Sp.noun(x.o)).join(', ') + (K.hasBatchim(Sp.noun(res[res.length - 1].o)) ? '을 ' : '를 ') + Sp.pred(rel0) + '.' : this.sayFact(res[0]) + '.'), plan; }
         tr.ops.push({ op: 'recall', fail: true });
-        if (P === '하다' && who !== SELF) { const act = this.recallInherit(who, '행동'); if (act.res.length) return say(this.sayFact(act.res[0]) + '.'), plan; }
+        if (P === '하다' && who !== SELF) {                         // "소방관은 뭘 해?": what it does — its own doings first, then what its kind does
+          const own = this.recall({ s: who }, 8).filter(x => { const rc = L.get(x.r); return x.r === '행동' || (rc && rc.pos === 'V' && rc.stem != null && !PSYCH[x.r] && x.r !== '좋아하다' && x.r !== '싫어하다'); });
+          if (own.length) return tr.ops.push({ op: 'recall', f: own[0] }), this.wm.topic = who, say(own.slice(0, 2).map(x => this.sayFact(x)).join('. ') + '.'), plan;
+          const act = this.recallInherit(who, '행동'); if (act.res.length) return say(this.sayFact(act.res[0]) + '.'), plan;
+        }
         return say(who === USER ? '네가 말해준 적이 없어. 몰라.' : this.pick(['몰라.', '그건 아직 몰라.'])), plan;
       }
       // "X는?" — repeat the last question for a new topic (working memory of the question frame)
@@ -430,17 +580,17 @@
         const props = this.propsOf(fr).filter(p => p.s && p.o);
         if (props.length) {
           const p = props[0]; this.wm.topic = p.s; const baseR = p.r[0] === '¬' ? p.r.slice(1) : p.r, negQ = p.r[0] === '¬';
-          if (p.s === SELF && baseR === '이다') { const v = this.verifyIsA(SELF, p.o); return say(v.ans === true ? '응, 맞아. ' + Sp.fact(SELF, '이다', p.o) + '.' : v.ans === false ? '아니야. ' + Sp.fact(SELF, '¬이다', p.o) + '.' : '음… 잘 모르겠어. 나는 뇌라는 것만 알아.'), plan; }
+          if (p.s === SELF && baseR === '이다') { const v = this.verifyIsA(SELF, p.o); return say(v.ans === true ? '응, 맞아. ' + this.fact(SELF, '이다', p.o) + '.' : v.ans === false ? '아니야. ' + this.fact(SELF, '¬이다', p.o) + '.' : '음… 잘 모르겠어. 나는 뇌라는 것만 알아.'), plan; }
           if (baseR === '이다') {
             const v = this.verifyIsA(p.s, p.o);
-            if (v.ans === true) return tr.ops.push({ op: 'verify', ok: true }), say((negQ ? '아니야. ' : '응. ') + (v.chain.length ? Sp.top(p.s) + ' ' + Sp.noun(v.chain[0]) + (K.hasBatchim(Sp.noun(v.chain[0])) ? '이고, ' : '고, ') + Sp.top(v.chain[v.chain.length - 1]) + ' ' + Sp.cop(Sp.noun(p.o)) : Sp.fact(p.s, '이다', p.o)) + '.'), plan;
-            if (v.ans === false) return say('아니야. ' + Sp.fact(p.s, '¬이다', p.o) + '.'), plan;
+            if (v.ans === true) return tr.ops.push({ op: 'verify', ok: true }), say((negQ ? '아니야. ' : '응. ') + (v.chain.length ? Sp.top(p.s) + ' ' + Sp.noun(v.chain[0]) + (K.hasBatchim(Sp.noun(v.chain[0])) ? '이고, ' : '고, ') + Sp.top(v.chain[v.chain.length - 1]) + ' ' + Sp.cop(Sp.noun(p.o)) : this.fact(p.s, '이다', p.o)) + '.'), plan;
+            if (v.ans === false) return say('아니야. ' + this.fact(p.s, '¬이다', p.o) + '.'), plan;
             const d = this.recall({ s: p.s, r: '이다' }, 1); return say(d.length ? '그건 모르겠어. 내가 아는 건, ' + this.sayFact(d[0]) + '.' : '모르겠어.'), plan;
           }
           const exact = this.recallInherit(p.s, baseR, p.o); const { res, chain } = exact.res.length ? exact : this.recallInherit(p.s, baseR), hit = res.find(x => x.o === p.o);
           const negRes = this.recall({ s: p.s, r: '¬' + baseR, o: p.o }, 1);
           if (negRes.length && !negQ) return say('아니. ' + this.sayFact(negRes[0]) + '.'), plan;
-          if (hit) return tr.ops.push({ op: 'verify', ok: true }), this.wm.lastAnswer = { s: p.s, chain }, say((negQ ? '아니, ' : '응, ') + (chain.length ? Sp.top(p.s) + ' ' + Sp.noun(chain[chain.length - 1]) + (K.hasBatchim(Sp.noun(chain[chain.length - 1])) ? '이니까 ' : '니까 ') + Sp.answer(p.s, baseR, p.o, 'o') : this.sayFact({ s: p.s, r: baseR, o: p.o })) + '.'), plan;
+          if (hit) return tr.ops.push({ op: 'verify', ok: true }), this.wm.lastAnswer = { s: p.s, chain }, say((negQ ? '아니, ' : '응, ') + (chain.length ? Sp.top(p.s) + ' ' + Sp.noun(chain[chain.length - 1]) + (K.hasBatchim(Sp.noun(chain[chain.length - 1])) ? '이니까 ' : '니까 ') + this.ans(p.s, baseR, p.o, 'o') : this.sayFact({ s: p.s, r: baseR, o: p.o })) + '.'), plan;
           if (negRes.length) return say('아니. ' + this.sayFact(negRes[0]) + '.'), plan;
           if (res.length && (SINGLE.has(baseR) || ATTRN.has(baseR))) return say('내가 알기로는 ' + this.sayFact(res[0]) + '.'), plan;
           return say(p.s === USER ? '그건 네가 말해준 적이 없어.' : this.pick(['모르겠어.', '그건 아직 몰라.'])), plan;
@@ -450,8 +600,11 @@
     // --- statements ---
     if (!fr.isQuestion && fr.pred) {
       // the speaker's own feeling
-      if (pc && pc.attr === '기분' && (sRef === USER || (!S && !objNP))) {
-        tr.ops.push(this.learn(USER, '기분', fr.pred)); this.remember({ who: USER, text, emo: pc.val, kind: 'feeling' });
+      const moodNP = first(fr, 'SUB'), moodTop = first(fr, 'TOP', 'TOPX');
+      const moodStmt = pc && pc.pos === 'A' && moodNP && MOODN.has(moodNP.head) && !moodNP.poss && (!moodTop || moodTop.head === 'USER');   // "기분이 좋아", "나는 마음이 아파"
+      if (pc && (moodStmt || (pc.attr === '기분' && (sRef === USER || (!S && !objNP))))) {
+        if (moodStmt && fr.neg) pc = Object.assign({}, pc, { val: -pc.val });
+        tr.ops.push(this.learn(USER, moodStmt && fr.neg ? '¬기분' : '기분', fr.pred)); this.remember({ who: USER, text, emo: pc.val, kind: 'feeling' });
         this.drive('insula', 0.9); this.drive('rostralanteriorcingulate', 0.7); this.drive('R_supramarginal', 0.6); tr.steps.push('앞섬엽·대상피질: 공감 공명');
         if (pc.val < -0.2) { this.tone('amygdala', 0.03); return say(this.pick([Sp.pred(fr.pred).replace(/어$|아$|해$/, m => m) + '? 무슨 일이야?', '그렇구나… 나도 마음이 무거워져.', '힘들겠다. 얘기해줘.'])), plan; }
         return say(this.pick(['잘됐다! 나도 기분이 좋아져.', '좋겠다.', '그렇구나!'])), plan;
@@ -462,17 +615,27 @@
         for (const p of props) {
           const baseR = p.r[0] === '¬' ? p.r.slice(1) : p.r;
           // statements about the brain itself are checked against what it already knows
-          if (p.s === SELF && baseR === '이다') { const v = this.verifyIsA(SELF, p.o); if (v.ans === true && p.r[0] !== '¬') { outs.push('응, 맞아. ' + Sp.fact(SELF, '이다', p.o)); continue; } if (v.ans === false && p.r[0] !== '¬') { outs.push('아니야. ' + Sp.fact(SELF, '¬이다', p.o)); continue; } }
+          if (p.s === SELF && baseR === '이다') { const v = this.verifyIsA(SELF, p.o); if (v.ans === true && p.r[0] !== '¬') { outs.push('응, 맞아. ' + this.fact(SELF, '이다', p.o)); continue; } if (v.ans === false && p.r[0] !== '¬') { outs.push('아니야. ' + this.fact(SELF, '¬이다', p.o)); continue; } }
           if (p.s === SELF && p.r === '이름') { const o0 = Sp.noun(p.o); tr.ops.push(this.learn(SELF, '이름', p.o, 0.5)); this.appraise('reward', 0.5, text); outs.push(o0 + '… 내 이름이구나. 좋아. 나는 ' + Sp.cop(o0)); continue; }
           const emo = ((L.get(p.o) || {}).val || 0) * 0.5;
+          // "아니야, 하늘은 파란색이야": a correction suppresses the other values held for the same slot (and remembers that they were wrong)
+          let fixed = null;
+          if (fr.intj.includes('no') && p.r[0] !== '¬' && baseR !== '이름' && p.s !== SELF) {
+            for (const x of this.recall({ s: p.s, r: p.r }, 4)) if (x.o !== p.o && x.via !== 'lexicon') { this.mem.weaken(x.s, x.r, x.o, 0.1); this.mem.store(p.s, '¬' + p.r, x.o, { hip: this.encodeStrength(), ctx: 0.1 }); fixed = x.o; }
+            this.wm.items = this.wm.items.filter(w => !(w.s === p.s && w.r === p.r && w.o !== p.o));
+            if (fixed) { this.drive('caudalanteriorcingulate', 0.9); this.drive('rostralmiddlefrontal', 0.7); tr.steps.push('전대상피질·전전두엽: 틀린 답을 억제하고 고침'); }
+          }
           const t1 = this.learn(p.s, p.r, p.o, emo); tr.ops.push(t1); this.wm.topic = p.s;
-          if (t1.hip < 0.3) tr.steps.push('해마 부호화 실패 (작업기억에만 유지)'); else tr.steps.push('해마: 새 연합 부호화 (강도 ' + t1.hip.toFixed(2) + ')');
-          if (t1.replaced) { surprise += 1; outs.push('어? ' + Sp.noun(t1.replaced) + '인 줄 알았는데. ' + Sp.fact(p.s, p.r, p.o, { possessive: true }) + '. 고쳐둘게'); }
-          else if (t1.revised) { surprise += 1; outs.push('어, 내가 잘못 알고 있었네. ' + Sp.fact(p.s, p.r, p.o) + '. 고칠게'); }
-          else if (t1.known) outs.push(this.pick(['응, 알아. ', '맞아. ']) + Sp.fact(p.s, p.r, p.o, { possessive: SINGLE.has(baseR) }));
+          // a word taught earlier now gets its category: it takes over the category's sensory and emotional colouring
+          if (p.r === '이다') { const sc = L.concepts.get(p.s), oc = L.concepts.get(p.o); if (sc && sc.learned && sc.pos === 'N' && oc && oc.pos === 'N' && !sc.parent && p.s !== SELF && p.s !== USER) { sc.parent = p.o; if (!Object.keys(sc.f).length) { Object.assign(sc.f, oc.f); sc._pat = null; sc.val = oc.val; sc.aro = oc.aro; } } }
+          if (t1.lex) tr.steps.push('앞쪽 측두엽: 낱말 뜻에 이미 들어 있는 지식'); else if (t1.hip < 0.3) tr.steps.push('해마 부호화 실패 (작업기억에만 유지)'); else tr.steps.push('해마: 새 연합 부호화 (강도 ' + t1.hip.toFixed(2) + ')');
+          if (fixed) { surprise += 1; outs.push('아, ' + (L.get(fixed) && (L.get(fixed).stem != null) ? this.fact(p.s, '¬' + p.r, fixed).replace(/^\S+\s/, '') : K.withJosa(Sp.noun(fixed), '이/가') + ' 아니구나') + '. ' + this.fact(p.s, p.r, p.o) + '. 고쳐둘게'); }
+          else if (t1.replaced) { surprise += 1; outs.push('어? ' + Sp.noun(t1.replaced) + '인 줄 알았는데. ' + this.fact(p.s, p.r, p.o, { possessive: true }) + '. 고쳐둘게'); }
+          else if (t1.revised) { surprise += 1; outs.push('어, 내가 잘못 알고 있었네. ' + this.fact(p.s, p.r, p.o) + '. 고칠게'); }
+          else if (t1.known) outs.push(this.pick(['응, 알아. ', '맞아. ']) + this.fact(p.s, p.r, p.o, { possessive: SINGLE.has(baseR) }));
           else {
-            const ft = Sp.fact(p.s, p.r, p.o, { possessive: SINGLE.has(baseR) || (!L.get(baseR) || L.get(baseR).pos === 'N') && !ATTRN.has(baseR) });
-            const poss = SINGLE.has(baseR) || (!L.get(baseR) || L.get(baseR).pos === 'N') && !ATTRN.has(baseR), fg = Sp.fact(p.s, p.r, p.o, { possessive: poss, guna: true });
+            const ft = this.fact(p.s, p.r, p.o, { possessive: SINGLE.has(baseR) || (!L.get(baseR) || L.get(baseR).pos === 'N') && !ATTRN.has(baseR) });
+            const poss = SINGLE.has(baseR) || (!L.get(baseR) || L.get(baseR).pos === 'N') && !ATTRN.has(baseR), fg = this.fact(p.s, p.r, p.o, { possessive: poss, guna: true });
             if (p.s === USER && p.r === '이름') { outs.push(Sp.noun(p.o) + '… 기억할게. 반가워, ' + Sp.noun(p.o) + '!'); this.appraise('reward', 0.4, text); }
             else if (p.s === USER) outs.push(fg + this.pick(['. 기억할게', '. 알았어', '']));
             else outs.push(this.pick([fg + this.pick(['. 기억할게', '. 새로 배웠어', '']), this.pick(['아, ', '음, ']) + ft + this.pick(['. 알았어', '. 기억할게'])]));

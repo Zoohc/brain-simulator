@@ -38,7 +38,7 @@
     // being called by name ("뇌야, …" / "… 뇌야") is an address, not part of the proposition
     { const bare = heard.replace(/^\s*뇌야[\s,!~]*/, '').replace(/[\s,]*뇌야([\s!?.~]*)$/, '$1').trim(); if (bare) heard = bare; else heard = '안녕'; }
     if (f.wernicke < 0.75) { heard = this._garble(text, clamp(1.15 - f.wernicke * 1.2, 0, 1)); garbled = heard !== text; }
-    const fr = NS.Parse.parse(heard); fr.text = text;
+    const fr = NS.Parse.parse(heard); fr.text = text; fr.heard = heard;
     // conditioned reactions to words (amygdala-dependent)
     const eoj = Math.max(1, new Set(fr.toks.map(t => t.e)).size), per = 0.2, tEnd = eoj * per;
     this.emit({ kind: 'phase', phase: 'listen', dur: tEnd });
@@ -329,22 +329,23 @@
       const fr = NS.Parse.parse(line); this._newWords = [];
       const props = this.propsOf(fr).filter(p => p.s && p.o);
       if (!props.length || this._newWords.length) { bad.push(line + (this._newWords.length ? ' [미등록: ' + this._newWords.join(',') + ']' : '')); continue; }
-      for (const p of props) { this.mem.store(p.s, p.r, p.o, { innate: true }); ok++; }
+      for (const p of props) { ok++; if (p.r === '이다' && (L.concepts.get(p.s) || {}).parent === p.o) continue; this.mem.store(p.s, p.r, p.o, { innate: true }); }   // category membership already lives in the lexicon
     }
-    // category membership from the lexicon (사과 is-a 과일 …)
-    for (const c of L.concepts.values()) if (c.pos === 'N' && c.parent && !c.learned && L.get(c.parent)) { this.mem.store(c.cid, '이다', c.parent, { innate: true }); ok++; }
     return { ok, bad };
   };
   // ---- persistence of what was learned from the user -------------------------------------------------
   M.exportState = function () {
     const facts = []; for (const f of this.mem.facts.values()) if (f.src !== 'innate') facts.push([f.s, f.r, f.o, +f.h.toFixed(2), +f.c.toFixed(2), f.n, +(f.emo || 0).toFixed(2)]);
-    const words = []; for (const c of L.concepts.values()) if (c.learned) words.push([c.cid, c.f, c.parent || null]);
+    // words taught in conversation: nouns keep their category, verbs and adjectives their part of speech and conjugation class
+    const words = []; for (const c of L.concepts.values()) if (c.learned && !c.derived) words.push(c.stem != null ? [c.cid, c.f, null, c.pos, c.cls || '', c.attr || null] : [c.cid, c.f, c.parent || null]);
     return { v: 1, facts, words, episodes: this.episodes.slice(-25), cs: Array.from(this.cs.entries()), bond: this.bond, S: this.sys.S, askedName: !!this.askedName, rpe: this.rpe, age: this.core.t - this.birth };
   };
-  M.importState = function (st) {
+  // merge: only add the words and facts (used when a file is brought into a brain that has already learned things)
+  M.importState = function (st, merge) {
     if (!st || st.v !== 1) return false;
-    for (const [w, f, parent] of st.words || []) { if (!L.get(w)) { const c = L.learn(w, 'N', f || {}); if (parent) c.parent = parent; } }
+    for (const [w, f, parent, pos, cls, attr] of st.words || []) { if (L.concepts.has(w)) continue; if (pos === 'V' || pos === 'A') L.learnPred(w, pos, cls || '', f || {}, attr ? { attr } : null); else { const c = L.learn(w, 'N', f || {}); if (parent) c.parent = parent; } }
     for (const [s, r, o, h, c] of st.facts || []) { const f = this.mem.store(s, r, o, { hip: h, ctx: 0 }); f.c = c; if (c > 0) this.mem._write(this.mem.WC, this.mem.index(s, r, o, 'C'), s, r, o, c); }
+    if (merge) return true;
     this.episodes = (st.episodes || []).map(e => Object.assign({}, e, { t: -1e4 })); this.cs = new Map(st.cs || []); this.bond = st.bond || 0; this.askedName = !!st.askedName; if (st.rpe) this.rpe = st.rpe;
     if (typeof st.S === 'number') this.sys.S = clamp(st.S, 0.15, 0.6);
     return true;

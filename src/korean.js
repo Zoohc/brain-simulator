@@ -34,6 +34,7 @@
   // ---- conjugation -----------------------------------------------------------
   // classes: '' regular, 'b' ㅂ-irregular, 'bo' (돕/곱), 'd' ㄷ-irregular, 's' ㅅ-irregular, 'h' ㅎ-irregular, 'reu' 르-irregular
   // (하다, ㄹ-final and 으-final stems are detected automatically)
+  const NOCONTRACT = new Set(['피', '기', '비', '띠']);          // one-syllable ㅣ stems normally written uncontracted
   function inf(stem, cls) {                                   // the 아/어 form
     const l = last(stem), h = head(stem);
     if (!isSyl(l)) return stem + '어';
@@ -50,7 +51,7 @@
       if (j === J('ㅏ') || j === J('ㅓ') || j === J('ㅐ') || j === J('ㅔ') || j === J('ㅕ')) return stem;
       if (j === J('ㅗ')) return h + com(c, J('ㅘ'), 0);
       if (j === J('ㅜ')) return h + com(c, J('ㅝ'), 0);
-      if (j === J('ㅣ')) return h + com(c, J('ㅕ'), 0);
+      if (j === J('ㅣ')) return NOCONTRACT.has(stem) ? stem + '어' : h + com(c, J('ㅕ'), 0);   // 마셔, 져 — but 피어, 비어
       if (j === J('ㅚ')) return h + com(c, J('ㅙ'), 0);
       return stem + '어';
     }
@@ -97,21 +98,31 @@
     const out = [], add = (s, f) => out.push([s, f || {}]);
     const I = inf(stem, cls), P = past(stem, cls), isV = pos === 'V', vLike = isV || /(있|없)$/.test(stem);
     add(stem + '다', { dict: 1 });
-    add(I); add(I + '서', { c: 'cause' }); add(I + '도', { c: 'even' }); add(I + '야', { c: 'must' }); add(I + '라', { m: 'i' });
-    add(P + '어', { t: 'p' }); add(P + '다', { t: 'p' }); add(P + '지', { t: 'p', tag: 1 }); add(P + '네', { t: 'p' }); add(P + '니', { t: 'p', m: 'q' }); add(P + '냐', { t: 'p', m: 'q' });
-    add(P + '는데', { t: 'p', c: 'but' }); add(P + '습니다', { t: 'p' }); add(P + '습니까', { t: 'p', m: 'q' }); add(P + '구나', { t: 'p' }); add(P + '잖아', { t: 'p' }); add(P + '던', { t: 'p', a: 1 }); add(P + '을까', { t: 'p', m: 'q' }); add(P + '나', { t: 'p', m: 'q' }); add(P + '고', { t: 'p', c: 'and' }); add(P + '지만', { t: 'p', c: 'but' }); add(P + '거든', { t: 'p' }); add(P + '음', { t: 'p', n: 1 });
+    const addIP = (I, P) => {
+      add(I); add(I + '서', { c: 'cause' }); add(I + '도', { c: 'even' }); add(I + '야', { c: 'must' }); add(I + '라', { m: 'i' });
+      add(P + '어', { t: 'p' }); add(P + '다', { t: 'p' }); add(P + '지', { t: 'p', tag: 1 }); add(P + '네', { t: 'p' }); add(P + '니', { t: 'p', m: 'q' }); add(P + '냐', { t: 'p', m: 'q' });
+      add(P + '는데', { t: 'p', c: 'but' }); add(P + '습니다', { t: 'p' }); add(P + '습니까', { t: 'p', m: 'q' }); add(P + '구나', { t: 'p' }); add(P + '잖아', { t: 'p' }); add(P + '던', { t: 'p', a: 1 }); add(P + '을까', { t: 'p', m: 'q' }); add(P + '나', { t: 'p', m: 'q' }); add(P + '고', { t: 'p', c: 'and' }); add(P + '지만', { t: 'p', c: 'but' }); add(P + '거든', { t: 'p' }); add(P + '음', { t: 'p', n: 1 });
+    };
+    addIP(I, P);
     add(stem + '겠어', { t: 'f' }); add(stem + '겠다', { t: 'f' }); add(stem + '겠네', { t: 'f' }); add(stem + '겠지', { t: 'f', tag: 1 }); add(stem + '겠습니다', { t: 'f' }); add(stem + '겠니', { t: 'f', m: 'q' });
     add(stem + '고', { c: 'and' }); add(stem + '지', { tag: 1 }); add(stem + '지만', { c: 'but' }); add(stem + '게', { c: 'adv' }); add(stem + '기', { n: 1 }); add(stem + '거든'); add(stem + '잖아'); add(stem + '더라'); add(stem + '죠', { tag: 1 }); add(stem + '던', { a: 1 });
-    add(nEnd(stem, '네')); add(nEnd(stem, '니'), { m: 'q' }); add(stem + '냐', { m: 'q' }); add(nEnd(stem, '나'), { m: 'q' });
+    add(nEnd(stem, '네')); add(nEnd(stem, '니'), { m: 'q' }); add(stem + '냐', { m: 'q' }); add(nEnd(stem, '나'), { m: 'q', rare: 1 });
     add(jongEnd(stem, cls, 'ㅂ', '니다')); add(jongEnd(stem, cls, 'ㅂ', '니까'), { m: 'q' });
-    add(jongEnd(stem, cls, 'ㄹ', ''), { a: 1, t: 'f' }); add(jongEnd(stem, cls, 'ㄹ', '까'), { m: 'q', t: 'f' }); add(jongEnd(stem, cls, 'ㄹ', '거야'), { t: 'f' }); add(jongEnd(stem, cls, 'ㄹ', '게'), { t: 'f' }); add(jongEnd(stem, cls, 'ㄹ', '래'), { t: 'f' }); add(jongEnd(stem, cls, 'ㄹ', '지'), { m: 'q', t: 'f' });
+    add(jongEnd(stem, cls, 'ㄹ', ''), { a: 1, t: 'f' }); add(jongEnd(stem, cls, 'ㄹ', '까'), { m: 'q', t: 'f' }); add(jongEnd(stem, cls, 'ㄹ', '거야'), { t: 'f' }); add(jongEnd(stem, cls, 'ㄹ', '지'), { m: 'q', t: 'f' });
+    if (vLike) { add(jongEnd(stem, cls, 'ㄹ', '게'), { t: 'f' }); add(jongEnd(stem, cls, 'ㄹ', '래'), { t: 'f' }); }   // promise / intention: verbs only
     add(jongEnd(stem, cls, 'ㄴ', ''), isV ? { a: 1, t: 'p' } : { a: 1 });
-    add(eu(stem, cls, '면'), { c: 'if' }); add(eu(stem, cls, '니까'), { c: 'cause' }); add(eu(stem, cls, '세요'), { m: 'i' }); add(eu(stem, cls, '려고'), { c: 'intend' }); add(eu(stem, cls, '러'), { c: 'intend' });
+    add(eu(stem, cls, '면'), { c: 'if' }); add(eu(stem, cls, '니까'), { c: 'cause' }); add(eu(stem, cls, '세요'), { m: 'i' }); if (vLike) { add(eu(stem, cls, '려고'), { c: 'intend' }); add(eu(stem, cls, '러'), { c: 'intend' }); }   // purpose: verbs only
     if (vLike) {
       add(nEnd(stem, '는'), { a: 1 }); add(nEnd(stem, '는데'), { c: 'but' }); add(nEnd(stem, '는지'), { m: 'q' }); add(nEnd(stem, '는구나'));
     } else {
       add(jongEnd(stem, cls, 'ㄴ', '데'), { c: 'but' }); add(jongEnd(stem, cls, 'ㄴ', '가'), { m: 'q' }); add(jongEnd(stem, cls, 'ㄴ', '지'), { m: 'q' }); add(stem + '구나');
     }
+    // stems in bare ㅣ are understood in both spellings: 피어 / 피었어 and 펴 / 폈어, 마셔 and 마시어
+    { const l0 = last(stem), d0 = isSyl(l0) ? dec(l0) : null;
+      if (d0 && d0[2] === 0 && JUNG[d0[1]] === 'ㅣ' && !cls) {
+        if (I !== stem + '어') { add(stem + '어'); add(stem + '어서', { c: 'cause' }); add(stem + '었어', { t: 'p' }); add(stem + '었다', { t: 'p' }); }
+        else addIP(head(stem) + com(d0[0], J('ㅕ'), 0), head(stem) + com(d0[0], J('ㅕ'), T('ㅆ')));
+      } }
     if (isV) {
       add(stem + '자', { m: 's' });
       const l = last(stem), d = isSyl(l) ? dec(l) : [0, 0, 1];

@@ -1,4 +1,4 @@
-const FILES = ['util', 'engine', 'systems', 'core', 'korean', 'lexicon', 'parse', 'memory', 'speech', 'mind', 'mind2', 'mind3', 'curriculum', 'brain'];
+const FILES = ['util', 'engine', 'systems', 'core', 'korean', 'vocab', 'lexicon', 'parse', 'memory', 'speech', 'mind', 'mind2', 'mind3', 'curriculum', 'brain'];
 FILES.forEach(f => require('../src/' + f + '.js'));
 const NS = globalThis.NS; const data = require('../out/braindata.json'); const b = new NS.Brain(data, { seed: 3, S0: 0.3 }); const sys = b.core.sys, e = b.core.e;
 b.advance(2);

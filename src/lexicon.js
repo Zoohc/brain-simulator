@@ -374,7 +374,7 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
   // pronouns / deictics -> special referents (resolved by the parser)
   const PRON = { 나: 'USER', 내: 'USER', 저: 'USER', 제: 'USER', 난: 'USER+TOP', 전: 'USER+TOP', 날: 'USER+OBJ', 내가: 'USER+SUB', 제가: 'USER+SUB', 나의: 'USER+GEN', 저의: 'USER+GEN',
     너: 'SELF', 네: 'SELF', 니: 'SELF', 넌: 'SELF+TOP', 널: 'SELF+OBJ', 네가: 'SELF+SUB', 니가: 'SELF+SUB', 너의: 'SELF+GEN', 당신: 'SELF', 자네: 'SELF', 그대: 'SELF',
-    우리: 'WE', 저희: 'WE', 이것: 'THIS', 이거: 'THIS', 이건: 'THIS+TOP', 이게: 'THIS+SUB', 그것: 'THAT', 그거: 'THAT', 그건: 'THAT+TOP', 그게: 'THAT+SUB', 저것: 'THAT', 저거: 'THAT', 걔: 'THAT', 얘: 'THIS' };
+    우리: 'WE', 저희: 'WE', 이것: 'THIS', 이거: 'THIS', 이건: 'THIS+TOP', 이게: 'THIS+SUB', 그것: 'THAT', 그거: 'THAT', 그건: 'THAT+TOP', 그게: 'THAT+SUB', 저것: 'THAT', 저거: 'THAT', 저건: 'THAT+TOP', 저게: 'THAT+SUB', 이걸: 'THIS+OBJ', 그걸: 'THAT+OBJ', 저걸: 'THAT+OBJ', 걔: 'THAT', 얘: 'THIS' };
   // question words -> slot type
   const QWORD = { 뭐: 'what', 뭘: 'what+OBJ', 뭔: 'what+ADN', 뭐가: 'what+SUB', 뭔가: 'something', 무엇: 'what', 무얼: 'what+OBJ', 뭣: 'what', 머: 'what', 누구: 'who', 누가: 'who+SUB', 누굴: 'who+OBJ', 어디: 'where', 어딘: 'where+TOP', 언제: 'when', 왜: 'why', 어떻게: 'how', 어째서: 'why',
     무슨: 'which', 어떤: 'which', 어느: 'which', 몇: 'howmany', 얼마: 'howmuch', 얼마나: 'howmuch' };
@@ -402,8 +402,10 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
   // ---- build runtime structures ---------------------------------------------------
   const concepts = new Map();                                  // cid -> concept
   const surface = new Map();                                   // surface -> [{cid, pos, f(form feats)}]
+  const kids = new Map();                                      // category noun -> [member nouns]: the lexicon's own is-a knowledge
   const parseFeats = s => { const f = {}; if (!s) return f; for (const tok of s.split(/[ ,]+/)) { if (!tok) continue; const m = tok.match(/^([a-z]+)(\.\d+|\d(?:\.\d+)?)$/); if (m) f[m[1]] = parseFloat(m[2].startsWith('.') ? '0' + m[2] : m[2]); } return f; };
-  function addSurface(s, rec) { if (!surface.has(s)) surface.set(s, []); const arr = surface.get(s); if (!arr.some(r => r.cid === rec.cid && r.pos === rec.pos && JSON.stringify(r.f || {}) === JSON.stringify(rec.f || {}))) arr.push(rec); }
+  const sameF = (a, b) => { a = a || {}; b = b || {}; let n = 0; for (const k in a) { if (a[k] !== b[k]) return false; n++; } let m = 0; for (const k in b) m++; return n === m; };
+  function addSurface(s, rec) { let arr = surface.get(s); if (!arr) { surface.set(s, [rec]); return; } if (!arr.some(r => r.cid === rec.cid && r.pos === rec.pos && sameF(r.f, rec.f))) arr.push(rec); }
   function addConcept(cid, pos, f, extra) {
     let c = concepts.get(cid);
     if (!c) { c = Object.assign({ cid, pos, f: f || {}, known: true }, extra || {}); concepts.set(cid, c); }
@@ -412,37 +414,79 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
     c.aro = c.f.aro != null ? c.f.aro : Math.min(1, 0.25 + 0.5 * Math.abs(c.val));
     return c;
   }
+  // the wider vocabulary (vocab.js) is merged in after the core entries; a word the core already has is left alone
+  const VOC = NS.VOCAB || null;
+  if (VOC) for (const k in VOC.CATS) if (!CATS[k]) CATS[k] = VOC.CATS[k];
   const catParent = {};
-  for (const line of NOUNS.trim().split('\n')) {
-    const [cat, rest] = line.split(':'); const [parent, defF] = CATS[cat.trim()]; const base = parseFeats(defF);
-    for (const w of rest.trim().split(/\s+/)) {
-      const [word, ov] = w.split('=');
-      const f = Object.assign({}, base, parseFeats(ov));
-      addConcept(word, 'N', f, { cat: cat.trim(), parent: parent && parent !== word ? parent : (concepts.get(word) || {}).parent });
-      addSurface(word, { cid: word, pos: 'N' });
+  function addNounLines(text, extra) {
+    for (const line of text.trim().split('\n')) {
+      const i = line.indexOf(':'); if (i < 0) continue;
+      const cat = line.slice(0, i).trim(), [parent, defF] = CATS[cat], base = parseFeats(defF);
+      for (const w of line.slice(i + 1).trim().split(/\s+/)) {
+        const [word, ov] = w.split('='); if (!word) continue;
+        if (extra && (concepts.has(word) || surface.has(word))) continue;
+        const f = Object.assign({}, base, parseFeats(ov));
+        addConcept(word, 'N', f, { cat, parent: parent && parent !== word ? parent : (concepts.get(word) || {}).parent });
+        addSurface(word, { cid: word, pos: 'N' });
+      }
+      catParent[cat] = parent;
     }
-    catParent[cat.trim()] = parent;
   }
+  addNounLines(NOUNS, false);
   for (const pair of NOUN_ALIAS.trim().split(/\s+/)) { const [a, b] = pair.split('='); if (concepts.has(b)) addSurface(a, { cid: b, pos: 'N' }); }
+  if (VOC) addNounLines(VOC.NOUNS, true);
+  for (const c of concepts.values()) if (c.pos === 'N' && c.parent && concepts.has(c.parent)) { let a = kids.get(c.parent); if (!a) kids.set(c.parent, a = []); a.push(c.cid); }
+
+  // predicates: every surface form is generated by the conjugation rules in korean.js
   const preds = [];
-  for (const line of PREDS.trim().split('\n')) {
-    const m = line.trim().match(/^(\S+)\s+([VA])\s*(.*)$/); if (!m) continue;
-    let [lem, cls] = m[1].split('/'); cls = cls || '';
-    const pos = m[2]; let rest = m[3], attr = null, value = null;
-    const am = rest.match(/@(\S+)/); if (am) { [attr, value] = am[1].split('='); rest = rest.replace(/@\S+/, ''); }
-    const cid = lem.replace(/2$/, '') === lem ? lem : lem;       // 쓰다2 keeps its own id
-    const stem = lem.replace(/2$/, '').slice(0, -1);
-    addConcept(cid, pos, parseFeats(rest), { stem, cls, attr, value });
-    preds.push(cid);
-    if (cid === '이다') continue;                               // copula handled separately
-    for (const [s, f] of K.forms(stem, cls, pos)) addSurface(s, { cid, pos, f });
+  function addPred(lem, cls, pos, f, extra) {
+    const stem = lem.replace(/2$/, '').slice(0, -1); cls = cls || '';
+    const c = addConcept(lem, pos, f, Object.assign({ stem, cls }, extra || {}));
+    preds.push(lem);
+    if (lem === '이다') return c;                               // copula handled separately
+    // a verb that only occurs after a subject ("냄새가 나다") must not swallow pronoun forms such as 나야 / 나라
+    const skip = c.bound ? (s => concepts.has(s) || (PRON[stem] && s.startsWith(stem) && COPULA[s.slice(stem.length)] != null)) : null;
+    const put = (s, ff) => { if (!(skip && skip(s))) addSurface(s, { cid: lem, pos, f: ff }); };
+    for (const [s, ff] of K.forms(stem, cls, pos)) put(s, ff);
     if (pos === 'V') {                                           // fused auxiliary constructions: 말해봐, 알려줘, 가지마, 먹고싶어 …
       const I = K.inf(stem, cls);
       const AUXF = [[I + '봐', { aux: 'try' }], [I + '봐요', { aux: 'try' }], [I + '보세요', { aux: 'try', m: 'i' }], [I + '줘', { aux: 'please' }], [I + '줘요', { aux: 'please' }], [I + '주세요', { aux: 'please', m: 'i' }], [I + '줄래', { aux: 'please', m: 'q' }], [I + '줄게', { aux: 'offer', t: 'f' }],
         [I + '버려', { aux: 'compl' }], [I + '버렸어', { aux: 'compl', t: 'p' }], [I + '버릴거야', { aux: 'compl', t: 'f' }], [I + '버릴게', { aux: 'compl', t: 'f' }], [stem + '지마', { aux: 'neg', m: 'i' }], [stem + '지말아', { aux: 'neg', m: 'i' }], [stem + '지마세요', { aux: 'neg', m: 'i' }],
         [stem + '고싶어', { aux: 'want' }], [stem + '고싶다', { aux: 'want' }], [stem + '고있어', { aux: 'prog' }], [stem + '고있니', { aux: 'prog', m: 'q' }], [I + '도돼', { aux: 'may', m: 'q' }]];
-      for (const [s, f] of AUXF) addSurface(s, { cid, pos, f });
+      for (const [s, ff] of AUXF) put(s, ff);
     }
+    return c;
+  }
+  for (const line of PREDS.trim().split('\n')) {
+    const m = line.trim().match(/^(\S+)\s+([VA])\s*(.*)$/); if (!m) continue;
+    let [lem, cls] = m[1].split('/');
+    const pos = m[2]; let rest = m[3], attr = null, value = null;
+    const am = rest.match(/@(\S+)/); if (am) { [attr, value] = am[1].split('='); rest = rest.replace(/@\S+/, ''); }
+    addPred(lem, cls, pos, parseFeats(rest), { attr, value });   // 쓰다2 keeps its own id
+  }
+  const skippedLight = [];                                       // "X하다" verbs left to the derivation rule below
+  if (VOC) for (const line of VOC.PREDS.trim().split('\n')) {
+    const bar = line.indexOf('|'); if (bar < 0) continue;
+    const hm = line.slice(0, bar).trim().match(/^([VA])\s*(.*)$/); if (!hm) continue;
+    const pos = hm[1]; let rest = hm[2], attr = null;
+    const am = rest.match(/@(\S+)/); if (am) { attr = am[1]; rest = rest.replace(/@\S+/, ''); }
+    const f = parseFeats(rest);
+    for (const w of line.slice(bar + 1).trim().split(/\s+/)) {
+      const [lc, value] = w.split('='), [lem, cls] = lc.split('/'); if (!lem || concepts.has(lem)) continue;
+      if (pos === 'V' && lem.length > 2 && lem.endsWith('하다')) { const b = concepts.get(lem.slice(0, -2)); if (b && b.pos === 'N') { skippedLight.push(lem); continue; } }
+      addPred(lem, cls, pos, Object.assign({}, f), Object.assign({ attr, value: value || null }, lem === '나다' ? { bound: 'SUB' } : null));
+    }
+  }
+  if (VOC) for (const line of VOC.ADV.trim().split('\n')) {
+    const i = line.indexOf(':'); if (i < 0) continue; const tag = line.slice(0, i).trim();
+    for (const w of line.slice(i + 1).trim().split(/\s+/)) if (w && ADV[w] == null && !concepts.has(w)) ADV[w] = tag;
+  }
+  // noun + 하다 is a productive rule (청소 -> 청소하다): such a verb is created the first time it is needed
+  function deriveLight(cid) {
+    if (typeof cid !== 'string' || cid.length < 3 || !cid.endsWith('하다')) return undefined;
+    const b = concepts.get(cid.slice(0, -2)); if (!b || b.pos !== 'N') return undefined;
+    const f = Object.assign({}, b.f); f.mot = Math.max(f.mot || 0, 0.3);
+    return addConcept(cid, 'V', f, { stem: cid.slice(0, -1), cls: '', derived: true, base: b.cid, learned: !!b.learned });
   }
   for (const s of ['마', '마라', '마요', '마세요', '말아', '말아요', '말아줘', '말라고']) addSurface(s, { cid: '말다', pos: 'V', f: { m: 'i' } });
   for (const [s, c] of [['어떠니', '어떻다'], ['어떠냐', '어떻다'], ['어떤가', '어떻다'], ['어떠세요', '어떻다'], ['그러니', '그렇다'], ['그러냐', '그렇다']]) addSurface(s, { cid: c, pos: 'A', f: { m: 'q' } });
@@ -454,12 +498,73 @@ play: 게임=pos.6,mot.4,cog.4 놀이 운동=mot.9,som.4 축구=mot.9 야구=mot
   for (const c in COLOR_FORM) { const k = concepts.get(c); if (k) { k.adjStem = COLOR_FORM[c][0]; k.adjCls = COLOR_FORM[c][1]; k.nounForm = COLOR_FORM[c][2]; k.attr = '색'; } }
 
   const Lex = {
-    FMAP, FEATS, FNAME, CATS, concepts, surface, PRON, QWORD, ADV, INTJ, JOSA, COPULA, DET, QFUSED, NATIVE_NUM, SINO, COUNTERS, PRAISE, INSULT, preds, catParent,
-    get(cid) { return concepts.get(cid); },
+    FMAP, FEATS, FNAME, CATS, concepts, surface, PRON, QWORD, ADV, INTJ, JOSA, COPULA, DET, QFUSED, NATIVE_NUM, SINO, COUNTERS, PRAISE, INSULT, preds, catParent, kids, skippedLight,
+    get(cid) { return concepts.get(cid) || deriveLight(cid); },
     // learn a new word form (a noun unless told otherwise)
     learn(word, pos, f) { const c = addConcept(word, pos || 'N', f || {}, { learned: true, known: false }); addSurface(word, { cid: word, pos: pos || 'N' }); return c; },
+    // learn a new verb or adjective from its dictionary form; every conjugated form then follows from the rules
+    learnPred(lemma, pos, cls, f, extra) { if (concepts.has(lemma)) return concepts.get(lemma); return addPred(lemma, cls || '', pos === 'A' ? 'A' : 'V', f || {}, Object.assign({ learned: true, known: false }, extra || {})); },
     // drop every word that was taught at run time (used by "forget everything")
-    forgetLearned() { for (const [cid, c] of Array.from(concepts.entries())) { if (!c.learned) continue; concepts.delete(cid); const arr = surface.get(cid); if (arr) { const keep = arr.filter(r => r.cid !== cid); if (keep.length) surface.set(cid, keep); else surface.delete(cid); } } },
+    forgetLearned() {
+      const gone = new Set(); for (const [cid, c] of Array.from(concepts.entries())) if (c.learned) { gone.add(cid); concepts.delete(cid); }
+      if (!gone.size) return;
+      for (const [s, arr] of Array.from(surface.entries())) { if (!arr.some(r => gone.has(r.cid))) continue; const keep = arr.filter(r => !gone.has(r.cid)); if (keep.length) surface.set(s, keep); else surface.delete(s); }
+      for (let i = preds.length - 1; i >= 0; i--) if (gone.has(preds[i])) preds.splice(i, 1);
+    },
+    // members of a category according to the lexicon itself (innate nouns only)
+    kidsOf(cid) { return kids.get(cid) || []; },
+    // run the conjugation rules backwards: which dictionary forms could have produced this surface form?
+    guessPred(w) {
+      if (!/^[가-힣]{2,9}$/.test(w)) return [];
+      const out = [], seen = new Set(), com = K.com, dec = K.dec;
+      const tryStem = (stem, cls, rank) => {
+        if (!stem || stem.length > 6 || !/^[가-힣]+$/.test(stem)) return;
+        for (const pos of ['V', 'A']) {
+          const key = stem + '/' + cls + '/' + pos; if (seen.has(key)) continue; seen.add(key);
+          let hit = null; try { for (const [s, ff] of K.forms(stem, cls, pos)) if (s === w) { hit = ff; break; } } catch (e) { hit = null; }
+          if (!hit) continue;
+          // a stem that still carries an ending (뒹굴었-, 뒹굴어-) is a worse reading than a bare one (뒹굴-)
+          const ls = stem[stem.length - 1], lt = K.JONG[dec(ls)[2]];
+          const lv = K.JUNG[dec(ls)[1]];
+          const pen = (lt === 'ㅆ' || ls === '겠' ? 2 : 0) + (stem.length > 1 && /[어아여워와]/.test(ls) ? 1.5 : 0) + (stem.length === 1 ? 0.5 : 0)
+            + (!lt && stem.length > 1 && /[ㅕㅝㅘㅙ]/.test(lv) ? 1 : 0)                  // -려, -춰 at the end of a "stem" is usually 리+어, 추+어
+            + (lt === 'ㄹ' && hit.t === 'f' ? 0.2 : 0);                               // 거릴거야: 거리+ㄹ거야 before 거릴+거야
+          out.push({ lemma: stem + '다', stem, cls, pos, f: hit, rank: rank + pen });
+        }
+      };
+      for (let k = 1; k <= w.length; k++) {
+        const pre = w.slice(0, k), head = pre.slice(0, -1), last = pre[k - 1], [c, v, t] = dec(last), V = K.JUNG[v], T = K.JONG[t];
+        tryStem(pre, '', pre.endsWith('하') ? 0 : 1);                                  // 먹+어, 하+고
+        if (t) { tryStem(head + com(c, v, 0), '', 1); }                               // 간 = 가+ㄴ, 갔 = 가+ㅆ
+        if (!t || T === 'ㄴ' || T === 'ㅂ') tryStem(head + com(c, v, K.JONG.indexOf('ㄹ')), '', 2);   // 아는 = 알+는, 압니다 = 알+ㅂ니다
+        if (V === 'ㅐ' && K.CHO[c] === 'ㅎ') tryStem(head + '하', '', 0);              // 해 = 하+여
+        const un = { ㅘ: 'ㅗ', ㅝ: 'ㅜ', ㅕ: 'ㅣ', ㅙ: 'ㅚ', ㅓ: 'ㅡ', ㅏ: 'ㅡ' }[V];
+        if (un) tryStem(head + com(c, K.JUNG.indexOf(un), 0), '', un === 'ㅡ' ? (K.CHO[c] === 'ㅇ' ? 4.5 : 2) : 1); // 봐 = 보+아, 배워 = 배우+어, 마셔 = 마시+어, 써 = 쓰+어
+        if (head) {
+          const [hc, hv, ht] = dec(head[head.length - 1]), HT = K.JONG[ht], hh = head.slice(0, -1);
+          if (HT === 'ㄹ' && K.CHO[c] === 'ㄹ' && (V === 'ㅏ' || V === 'ㅓ')) tryStem(hh + com(hc, hv, 0) + '르', 'reu', 0.5);          // 몰라 = 모르+아
+          if (K.CHO[c] === 'ㅇ' && !ht) {
+            if (V === 'ㅝ' || V === 'ㅜ') tryStem(hh + com(hc, hv, K.JONG.indexOf('ㅂ')), 'b', 3);      // 귀여워 = 귀엽+어, 더운 = 덥+은
+            if (V === 'ㅘ') tryStem(hh + com(hc, hv, K.JONG.indexOf('ㅂ')), 'bo', 3);                   // 도와 = 돕+아
+            if (V === 'ㅓ' || V === 'ㅏ' || V === 'ㅡ') tryStem(hh + com(hc, hv, K.JONG.indexOf('ㅅ')), 's', 4);   // 지어 = 짓+어
+          }
+          if (K.CHO[c] === 'ㅇ' && HT === 'ㄹ' && (V === 'ㅓ' || V === 'ㅏ' || V === 'ㅡ')) tryStem(hh + com(hc, hv, K.JONG.indexOf('ㄷ')), 'd', 4);   // 들어 = 듣+어
+        }
+        if (!t && (V === 'ㅐ' || V === 'ㅒ' || V === 'ㅔ')) { const base = { ㅐ: 'ㅏ', ㅒ: 'ㅑ', ㅔ: 'ㅓ' }[V]; tryStem(head + com(c, K.JUNG.indexOf(base), K.JONG.indexOf('ㅎ')), 'h', 4); }   // 동그래 = 동그랗+아
+      }
+      // one analysis per dictionary form; the regular reading first
+      const best = new Map(); for (const g of out) { const k = g.lemma + '/' + g.cls; const cur = best.get(k); if (!cur || (g.pos === 'V' && cur.pos !== 'V')) best.set(k, Object.assign({}, g, { both: !!cur || out.some(o => o !== g && o.lemma === g.lemma && o.cls === g.cls) })); }
+      return Array.from(best.values()).sort((a, b) => a.rank - b.rank || a.stem.length - b.stem.length);
+    },
+    // how many words the lexicon holds, by part of speech (derived "X하다" verbs and words taught at run time are counted apart)
+    stats() {
+      const n = { N: 0, V: 0, A: 0, learned: 0, derived: 0 };
+      for (const c of concepts.values()) { if (c.derived || c.cid.indexOf(' ') >= 0) n.derived++; else if (c.learned) n.learned++; else n[c.pos] = (n[c.pos] || 0) + 1; }   // "책상 위" is a phrase, not a word
+      n.ADV = Object.keys(ADV).length;
+      n.func = Object.keys(PRON).length + Object.keys(QWORD).length + Object.keys(INTJ).length + Object.keys(JOSA).length + Object.keys(DET).length + Object.keys(NATIVE_NUM).length + Object.keys(SINO).length + COUNTERS.length;
+      n.total = n.N + n.V + n.A + n.ADV; n.forms = surface.size;
+      return n;
+    },
     lookup(s) { return surface.get(s) || null; },
     // regional activation pattern for a concept: Float32Array(89) (68 cortex + 14 subcortex + 7 extra)
     pattern(cid) {

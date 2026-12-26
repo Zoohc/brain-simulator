@@ -14,7 +14,7 @@
   const MOOD = { calm: '평온함', asleep: '잠듦', pain: '아픔', fear: '겁남', anger: '화남', joy: '기쁨', good: '기분 좋음', sad: '가라앉음', bad: '언짢음', sleepy: '졸림', bored: '심심함' };
   const STAGE = { N1: '얕은 잠 N1', N2: '잠 N2', N3: '깊은 잠 N3', REM: '렘수면' };
   const SENSE = { light: '빛을 비췄습니다', sound: '소리를 들려줬습니다', touch: '오른손을 건드렸습니다', pain: '통증 자극을 줬습니다', reward: '보상을 줬습니다', threat: '위협 자극을 보여줬습니다' };
-  const CHIPS = ['안녕', '너는 누구야?', '내 이름은 …', '사과는 무슨 색이야?', '펭귄은 날아?', '두리안은 과일이야', '두리안은 뭐야?', '기분이 어때?', '너 정말 똑똑하다', '지금 무슨 생각 해?'];
+  const CHIPS = ['안녕', '너는 누구야?', '내 이름은 …', '기린은 뭐가 길어?', '펭귄은 날 수 있어?', '두리안은 과일이야', '두리안은 뭐야?', '토끼는 깡충거려', '기분이 어때?', '지금 무슨 생각 해?'];
 
   // ---- loading ---------------------------------------------------------------------------------
   async function loadData() {
@@ -71,7 +71,7 @@
       if (!el) { el = document.createElement('div'); el.className = 'm-brain' + (m.spontaneous ? ' spont' : ''); el.appendChild(document.createElement('span')); $('log').appendChild(el); S.said.set(m.id, el); }
       el.firstChild.textContent = m.text;
       if (m.done) {
-        S.said.delete(m.id); if (m.spontaneous) $('phase').textContent = '';
+        S.said.delete(m.id); if (m.spontaneous) $('phase').textContent = ''; else save();        // what was just learned is on disk before the next sentence
         if (m.arrest) { const s = document.createElement('small'); s.textContent = '말이 나오지 않았습니다. 하려던 말: ' + (m.intended || ''); el.appendChild(s); }
         else if (m.intended) { const s = document.createElement('small'); s.textContent = '하려던 말: ' + m.intended; el.appendChild(s); }
         const steps = traceLines(m.trace);
@@ -86,12 +86,14 @@
     else if (m.kind === 'state') syncButtons();
   }
   // the route an answer took, in plain words: free-text steps from the mind plus its memory operations
-  const VIA = { hippocampus: '해마 색인을 거쳐', cortex: '피질 시냅스에서 바로', both: '해마와 피질 양쪽에서' };
+  const VIA = { hippocampus: '해마 색인을 거쳐', cortex: '피질 시냅스에서 바로', both: '해마와 피질 양쪽에서', lexicon: '낱말 뜻에 들어 있는 갈래 지식에서', 'working memory': '방금 들은 말을 붙들고 있는 작업 기억에서' };
   function traceLines(tr) {
     if (!tr) return []; const out = (tr.steps || []).filter(Boolean).slice();
     for (const o of tr.ops || []) {
       if (!o) continue; const f = o.f || (o.s ? o : null), txt = f ? NS.Speech.fact(f.s, f.r, f.o) : '';
       if (o.op === 'store') out.push('새 연합을 저장: ' + txt);
+      else if (o.op === 'known') out.push('이미 아는 것: ' + txt + ' (낱말 뜻에 들어 있음)');
+      else if (o.op === 'word') out.push('새 낱말을 어휘에 등록: ' + o.word + ' (' + (o.pos === 'A' ? '형용사' : '동사') + ')');
       else if (o.op === 'recall') out.push(o.fail || !f ? '기억 회상 실패: 맞는 뉴런 집합이 점화하지 않음' : '기억 회상: ' + txt + ' (' + (VIA[f.via] || '연합 기억에서') + ')');
       else if (o.op === 'verify') out.push('사실 확인: ' + txt + (o.fail ? ' → 맞는 기억 없음' : ''));
     }
@@ -202,13 +204,83 @@
     let armed = 0;
     $('a-forget').addEventListener('click', () => {
       if (performance.now() > armed) { armed = performance.now() + 4000; $('a-forget').textContent = '한 번 더 누르면 지웁니다'; setTimeout(() => { $('a-forget').textContent = '배운 것 모두 지우기'; }, 4000); return; }
-      armed = 0; try { localStorage.removeItem(SAVE_KEY); } catch (err) {} NS.Lex.forgetLearned(); buildBrain(null); $('log').textContent = ''; $('stream').textContent = ''; $('chips').hidden = false; select(-1); syncDials(); $('a-forget').textContent = '배운 것 모두 지우기';
-      for (const k of ['caf', 'anes', 'psy', 'gabaA']) $('d-' + k).value = 0; for (const k of ['DA', 'HT', 'NE', 'ACh']) $('n-' + k).value = 1; syncDials(); memory(); note('배운 것을 모두 지우고 처음 상태로 돌아갔습니다.');
+      armed = 0; try { localStorage.removeItem(SAVE_KEY); } catch (err) {} NS.Lex.forgetLearned(); buildBrain(null); $('chips').hidden = false; $('a-forget').textContent = '배운 것 모두 지우기'; $('carry-text').value = '';
+      resetPanels(); memory(); note('배운 것을 모두 지우고 처음 상태로 돌아갔습니다.');
     });
+    $('a-save').addEventListener('click', () => { const ok = save(); memory(); $('a-save').textContent = ok ? '저장했습니다' : '저장하지 못했습니다'; setTimeout(() => { $('a-save').textContent = '지금 저장'; }, 2000); });
+    $('a-export').addEventListener('click', exportFile);
+    $('a-import').addEventListener('click', () => $('f-import').click());
+    $('f-import').addEventListener('change', ev => { const file = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!file) return; if (file.size > 2e6) { note('파일이 너무 큽니다. 이 뇌에서 내보낸 파일이 맞는지 확인해 주세요.'); return; } const rd = new FileReader(); rd.onload = () => importText(String(rd.result || '')); rd.onerror = () => note('파일을 읽지 못했습니다.'); rd.readAsText(file); });
+    $('a-show').addEventListener('click', () => { $('carry-text').value = exportText(); });
+    $('a-copy').addEventListener('click', copyCarry);
+    $('a-paste').addEventListener('click', () => { const t = $('carry-text').value.trim(); if (!t) { note('먼저 내보낸 글자를 붙여넣어 주세요.'); return; } if (importText(t)) $('carry-text').value = ''; });
+    { const ws = NS.Lex.stats(), fmt = n => n.toLocaleString('ko-KR'); $('ev-words').textContent = '명사 ' + fmt(ws.N) + '개, 동사 ' + fmt(ws.V) + '개, 형용사 ' + fmt(ws.A) + '개로 모두 ' + fmt(ws.N + ws.V + ws.A) + '개'; }
     addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
     select(-1); syncDials(); syncButtons();
   }
-  function save() { if (!mind) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(mind.exportState())); } catch (err) { /* storage may be unavailable: the brain still runs, it just will not remember across visits */ } }
+  // ---- saving: the learned words and facts live in this browser's storage; a file carries them to another device ----
+  const SAVE = { at: 0, ok: null };
+  let embedded = false; try { embedded = window.self !== window.top; } catch (err) { embedded = true; }
+  function save() {
+    if (!mind) return false;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(mind.exportState())); SAVE.at = Date.now(); SAVE.ok = true; return true; }
+    catch (err) { SAVE.ok = false; return false; }               // storage may be unavailable: the brain still runs, it just will not remember across visits
+  }
+  // what comes from a file or from pasted text is checked field by field before the brain takes it in
+  function cleanState(raw) {
+    if (!raw || typeof raw !== 'object' || raw.v !== 1) return null;
+    const word = w => typeof w === 'string' && w.length >= 1 && w.length <= 24 && /^[가-힣A-Za-z0-9@ ]+$/.test(w);
+    const rel = r => typeof r === 'string' && r.length <= 25 && /^¬?[가-힣A-Za-z0-9@ ]+$/.test(r);
+    const num = (x, lo, hi, d) => typeof x === 'number' && isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d;
+    const feats = f => { const o = {}; if (f && typeof f === 'object') for (const k of NS.Lex.FEATS) if (typeof f[k] === 'number' && isFinite(f[k])) o[k] = Math.min(1, Math.max(0, f[k])); return o; };
+    const out = { v: 1, facts: [], words: [], episodes: [], cs: [], bond: num(raw.bond, -5, 50, 0), askedName: !!raw.askedName, age: num(raw.age, 0, 1e9, 0) };
+    if (typeof raw.S === 'number') out.S = num(raw.S, 0, 1, 0.3);
+    for (const w of Array.isArray(raw.words) ? raw.words.slice(0, 3000) : []) {
+      if (!Array.isArray(w) || !word(w[0])) continue;
+      if (w[3] === 'V' || w[3] === 'A') { if (/다$/.test(w[0]) && w[0].length > 1) out.words.push([w[0], feats(w[1]), null, w[3], ['b', 'bo', 'd', 's', 'h', 'reu'].includes(w[4]) ? w[4] : '', word(w[5]) ? w[5] : null]); }
+      else out.words.push([w[0], feats(w[1]), word(w[2]) ? w[2] : null]);
+    }
+    for (const f of Array.isArray(raw.facts) ? raw.facts.slice(0, 1500) : []) if (Array.isArray(f) && word(f[0]) && rel(f[1]) && word(f[2])) out.facts.push([f[0], f[1], f[2], num(f[3], 0, 1, 0.5), num(f[4], 0, 1, 0), num(f[5], 0, 1e6, 1), num(f[6], -1, 1, 0)]);
+    for (const ep of Array.isArray(raw.episodes) ? raw.episodes.slice(-25) : []) if (ep && typeof ep === 'object') out.episodes.push({ who: typeof ep.who === 'string' ? ep.who.slice(0, 12) : '', text: typeof ep.text === 'string' ? ep.text.slice(0, 200) : '', emo: num(ep.emo, -1, 1, 0), kind: typeof ep.kind === 'string' ? ep.kind.slice(0, 16) : 'said', str: num(ep.str, 0, 3, 0.5), cid: word(ep.cid) ? ep.cid : undefined });
+    for (const c of Array.isArray(raw.cs) ? raw.cs.slice(0, 500) : []) if (Array.isArray(c) && word(c[0]) && typeof c[1] === 'number' && isFinite(c[1])) out.cs.push([c[0], Math.min(1, Math.max(-1, c[1]))]);
+    if (raw.rpe && typeof raw.rpe === 'object') out.rpe = { praise: num(raw.rpe.praise, -2, 2, 0.2), insult: num(raw.rpe.insult, -2, 2, -0.1) };
+    return out;
+  }
+  function resetPanels() {
+    $('log').textContent = ''; $('stream').textContent = ''; select(-1);
+    for (const k of ['caf', 'anes', 'psy', 'gabaA']) $('d-' + k).value = 0; for (const k of ['DA', 'HT', 'NE', 'ACh']) $('n-' + k).value = 1; syncDials(); syncButtons();
+  }
+  function importText(txt) {
+    let st = null; try { st = cleanState(JSON.parse(txt)); } catch (err) { st = null; }
+    if (!st) { note('가져오지 못했습니다. 이 뇌에서 내보낸 내용이 아닌 것 같습니다.'); return false; }
+    if (!st.facts.length && !st.words.length) { note('가져올 낱말이나 사실이 들어 있지 않습니다. 지금 기억은 그대로 두었습니다.'); return false; }
+    const had = mem.stats(), hadLearned = had.n - had.innate > 0 || NS.Lex.stats().learned > 0;
+    if (hadLearned) {                                            // nothing already learned is thrown away: the file is added on top
+      let ok = false; try { ok = mind.importState(st, true); } catch (err) { ok = false; }
+      if (!ok) { note('가져오는 중에 문제가 생겼습니다. 지금 기억은 그대로입니다.'); return false; }
+      save(); memory(); note('가져와서 원래 알던 것에 더했습니다. 사실 ' + st.facts.length + '가지, 낱말 ' + st.words.length + '개.'); return true;
+    }
+    NS.Lex.forgetLearned(); let ok = false; try { ok = buildBrain(st); } catch (err) { ok = false; }
+    if (!ok) { NS.Lex.forgetLearned(); buildBrain(null); resetPanels(); memory(); note('가져오는 중에 문제가 생겨서 처음 상태로 돌렸습니다.'); return false; }
+    resetPanels(); save(); memory(); status();
+    note('가져왔습니다. 사실 ' + st.facts.length + '가지와 낱말 ' + st.words.length + '개를 기억합니다.'); return true;
+  }
+  function exportText() { return mind ? JSON.stringify(mind.exportState()) : ''; }
+  function exportFile() {
+    const txt = exportText(); $('carry-text').value = txt;
+    if (embedded) { $('carry').open = true; note('이 화면은 다른 페이지 안에 들어 있어서 파일을 내려받을 수 없습니다. 기억 탭 아래의 글자를 복사해 두세요.'); return; }
+    try {
+      const a = document.createElement('a'), url = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
+      a.href = url; a.download = 'brain-memory-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+      note('배운 것을 파일로 내보냈습니다. 다른 기기에서는 기억 탭의 「파일에서 가져오기」로 불러옵니다.');
+    } catch (err) { $('carry').open = true; note('파일을 만들지 못했습니다. 기억 탭 아래의 글자를 복사해 두세요.'); }
+  }
+  async function copyCarry() {
+    const ta = $('carry-text'); if (!ta.value) ta.value = exportText();
+    let ok = false; try { await navigator.clipboard.writeText(ta.value); ok = true; } catch (err) { try { ta.focus(); ta.select(); ok = document.execCommand('copy'); } catch (e2) { ok = false; } }
+    $('a-copy').textContent = ok ? '복사했습니다' : '직접 길게 눌러 복사하세요'; setTimeout(() => { $('a-copy').textContent = '복사'; }, 2500);
+  }
+  const ago = t => { const s = Math.round((Date.now() - t) / 1000); return s < 5 ? '방금' : s < 60 ? s + '초 전' : s < 3600 ? Math.round(s / 60) + '분 전' : Math.round(s / 3600) + '시간 전'; };
 
   // ---- the loop ----------------------------------------------------------------------------------
   let last = 0;
@@ -283,6 +355,21 @@
     const fs = Array.from(mem.facts.values()).filter(f => f.src !== 'innate').slice(-30).reverse(), ul = $('facts'); ul.textContent = '';
     if (!fs.length) { const li = document.createElement('li'); li.style.display = 'block'; li.className = 'quiet'; li.textContent = '아직 새로 배운 것이 없습니다. 대화 탭에서 「두리안은 과일이야」처럼 알려 주세요.'; ul.appendChild(li); }
     for (const f of fs) { const li = document.createElement('li'), a = document.createElement('div'), b = document.createElement('div'); a.className = 'f'; a.textContent = NS.Speech.fact(f.s, f.r, f.o); b.className = 'hc'; b.innerHTML = '<span>해마</span><i style="width:' + Math.round(clamp(f.h, 0, 1) * 100) + '%"></i><span>피질</span><i style="width:' + Math.round(clamp(f.c, 0, 1) * 100) + '%"></i>'; li.append(a, b); ul.appendChild(li); }
+    // words: what the lexicon holds, and what was taught in conversation (with the forms the rules give a new verb or adjective)
+    const L = NS.Lex, K = NS.K, ws = L.stats(), fmt = n => n.toLocaleString('ko-KR');
+    $('word-stats').innerHTML = '<div><b>' + fmt(ws.N + ws.V + ws.A) + '</b><span>처음부터 아는 낱말</span></div><div><b>' + fmt(ws.learned) + '</b><span>새로 배운 낱말</span></div><div><b>' + fmt(ws.forms) + '</b><span>알아듣는 낱말 꼴</span></div>';
+    $('word-note').textContent = '명사 ' + fmt(ws.N) + ' · 동사 ' + fmt(ws.V) + ' · 형용사 ' + fmt(ws.A) + '. 부사 ' + ws.ADV + '개와 조사·대명사 같은 기능어 ' + ws.func + '개는 따로 셉니다. 「먹어, 먹었어, 먹는」 같은 꼴은 외운 것이 아니라 활용 규칙으로 만듭니다.';
+    const wl = $('words'); wl.textContent = ''; const CLS = { b: 'ㅂ 불규칙', bo: 'ㅂ 불규칙', d: 'ㄷ 불규칙', s: 'ㅅ 불규칙', h: 'ㅎ 불규칙', reu: '르 불규칙' };
+    const taught = Array.from(L.concepts.values()).filter(c => c.learned && !c.derived && c.cid.indexOf(' ') < 0).slice(-40).reverse();
+    if (!taught.length) { const li = document.createElement('li'); li.className = 'quiet'; li.textContent = '아직 새로 배운 낱말이 없습니다. 「토끼는 깡충거려」처럼 모르는 동사를 써 보세요. 기본형을 스스로 찾아냅니다.'; wl.appendChild(li); }
+    for (const c of taught) {
+      const li = document.createElement('li'), b = document.createElement('b'), sm = document.createElement('small'); b.textContent = c.cid;
+      if (c.stem != null) { let fm = []; try { fm = [K.inf(c.stem, c.cls), K.past(c.stem, c.cls) + '어', K.adnom(c.stem, c.cls, c.pos)]; } catch (err) { fm = []; } sm.textContent = (c.pos === 'A' ? '형용사' : '동사') + (c.cls ? ' · ' + CLS[c.cls] : '') + (fm.length ? ' · ' + fm.join(', ') : ''); }
+      else sm.textContent = '명사' + (c.parent ? ' · ' + c.parent + '의 한 가지' : '');
+      li.append(b, sm); wl.appendChild(li);
+    }
+    const ss = $('save-state'); ss.className = 'quiet' + (SAVE.ok === false ? ' bad' : '');
+    ss.textContent = SAVE.ok === false ? '이 브라우저가 저장소를 막아 두어서 자동 저장이 안 됩니다. 창을 닫기 전에 아래에서 내보내 주세요.' : '배운 낱말과 사실은 이 기기의 브라우저에 자동으로 저장되고, 다시 열면 이어집니다.' + (SAVE.at ? ' 마지막 저장: ' + ago(SAVE.at) + '.' : '');
     const la = mem.lastActive; C.assembly($('asm'), la);
     $('asm-cap').textContent = la.fact ? '가장 최근에 떠올린 사실: ' + NS.Speech.fact(la.fact[0], la.fact[1], la.fact[2]) + '. 역할 영역마다 512개 가운데 14개 뉴런이 켜졌고, 해마 색인 뉴런 ' + la.H.length + '개와 피질 쪽 ' + la.C.length + '개가 함께 점화했습니다.' : '낱말 하나는 512개 가운데 14개 뉴런의 조합으로 저장됩니다. 무언가를 물어보면 여기에 켜진 집합이 보입니다.';
   }
